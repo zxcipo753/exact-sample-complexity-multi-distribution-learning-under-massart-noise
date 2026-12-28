@@ -1,0 +1,35 @@
+{
+  "title": "Exact Sample Complexity of Personalized Multi-Distribution Learning under Massart Noise",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "publication_date": "2026-12-28",
+  "version": "1.0.0",
+  "creators": [
+    {
+      "name": "Wu, Peiwei",
+      "orcid": "0009-0008-3096-1669"
+    },
+    {
+      "name": "Peng, Qian",
+      "orcid": "0009-0009-2486-2485"
+    }
+  ],
+  "description": "For d ≥ 64, 1 ≤ k ≤ 2ᵈ, and every 0 < ε ≤ 1/64, the minimax sample complexity of personalized learning from k distributions is Θ(kd/ε) over binary classes of VC dimension at most d and cardinality at most 2²ᵈ. The sources share a Bayes rule, have pointwise noise at most 1/4, and keep their Bayes risks hidden. With probability at least 9/10, each predictor must attain excess risk at most ε on its own source. Without the cardinality bound, we prove a lower bound of Ω(kd ln(1/ε)/ε) for every k, giving a logarithmic separation already at k = 1. This bound is sharp for k ≤ (1/ε)ᵈ. Each lower bound holds in expectation on a single null instance, even for adaptive learners with randomized, improper outputs. The first construction matches the joint label law using binary linear algebra. The second uses graphs of linear functions over a finite field. The companion Python script checks the key finite examples and probability calculations using exact arithmetic.",
+  "access_right": "open",
+  "license": "cc-by-4.0",
+  "keywords": [
+    "personalized multi-distribution learning",
+    "Massart noise",
+    "sample complexity",
+    "VC dimension",
+    "adaptive sampling"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/zxcipo753/exact-sample-complexity-multi-distribution-learning-under-massart-noise",
+      "relation": "isSupplementedBy",
+      "scheme": "url",
+      "resource_type": "software"
+    }
+  ]
+}
