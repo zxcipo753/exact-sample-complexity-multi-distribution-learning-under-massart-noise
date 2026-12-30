@@ -1,5 +1,5 @@
 cff-version: "1.2.0"
-message: "Please cite the article by Peiwei Wu and Qian Peng when using this work."
+message: "Please cite the preprint by Peiwei Wu and Qian Peng when using the accompanying verification software."
 type: software
 title: "Exact Sample Complexity of Personalized Multi-Distribution Learning under Massart Noise"
 authors:
@@ -10,7 +10,7 @@ authors:
     given-names: "Qian"
     orcid: "https://orcid.org/0009-0009-2486-2485"
     email: "qianpeng@student.unimelb.edu.au"
-version: "1.0.0"
+version: "1.0.1"
 date-released: "2026-12-28"
 license: "CC-BY-4.0"
 repository-code: "https://github.com/zxcipo753/exact-sample-complexity-multi-distribution-learning-under-massart-noise"

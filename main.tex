@@ -8,14 +8,13 @@
 \hypersetup{
   pdftitle={Exact Sample Complexity of Personalized Multi-Distribution Learning under Massart Noise},
   pdfauthor={Peiwei Wu and Qian Peng},
-  pdfsubject={Personalized learning with hidden Bayes risks},
+  pdfsubject={Batched personalized learning with hidden Bayes risks},
   pdfkeywords={sample complexity, multi-distribution learning, Massart noise, VC dimension}
 }
-\input{glyphtounicode}
-\pdfgentounicode=1
+\ifdefined\pdfglyphtounicode\input{glyphtounicode}\fi
+\ifdefined\pdfgentounicode\pdfgentounicode=1\fi
 \newtheorem{theorem}{Theorem}
 \newtheorem{lemma}[theorem]{Lemma}
-\newtheorem{proposition}[theorem]{Proposition}
 \newcommand{\eps}{\varepsilon}
 \newcommand{\E}{\mathbb E}
 \newcommand{\F}{\mathbb F}
@@ -44,199 +43,718 @@ Multi-Distribution Learning under Massart Noise}
 \maketitle
 
 \begin{abstract}
-For $d\ge 64$, $1\le k\le 2^d$, and every $0<\varepsilon\le 1/64$, the
-minimax sample complexity of personalized learning from $k$ distributions
-is $\Theta(kd/\varepsilon)$ over binary classes of VC dimension at most $d$
-and cardinality at most $2^{2d}$. The sources share a Bayes rule, have
-pointwise noise at most $1/4$, and keep their Bayes risks hidden. With
-probability at least $9/10$, each predictor must attain excess risk at most
-$\varepsilon$ on its own source. Without the cardinality bound, we prove a
-lower bound of $\Omega(kd\ln(1/\varepsilon)/\varepsilon)$ for every $k$,
-giving a logarithmic separation already at $k=1$. This bound is sharp for
-$k\le (1/\varepsilon)^d$. Each lower bound holds in expectation on a single
-null instance, even for adaptive learners with randomized, improper outputs.
-The first construction matches the joint label law using binary linear
-algebra. The second uses graphs of linear functions over a finite field.
+The minimax sample complexity of personalized learning with at most
+two sampling batches is
+\[
+  \Theta\!\left(\frac{k}{\varepsilon}
+    \left[d\ln(1/\varepsilon)+\ln(1/\delta)+\ln(1+\ln k)\right]\right).
+\]
+The worst case ranges over known binary classes of VC dimension at
+most $d$ and $k$ sources sharing a Bayes rule in the class. Each source
+has pointwise noise at most $1/4$ and a hidden Bayes risk. With joint
+probability at least $1-\delta$ all predictors must attain excess risk
+at most $\varepsilon$ on their respective sources. For $d,k\ge1$,
+$0<\varepsilon<1/16$ and $0<\delta\le1/10$, the bound counts fresh
+labeled examples. Each batch fixes all allocations before receiving
+any answers. The one-batch penalty $\ln k$ drops to $\ln(1+\ln k)$.
+With high probability a pooled fit can fail on only $O(1+\ln k)$
+sources. We also study a separate family consisting of zero and at
+most $M$ nonzero rules per block, each supported on just one of $k$
+disjoint blocks. Without a VC restriction the sharp worst-case cost
+in $r$ batches for this family replaces $d\ln(1/\eps)$ by $\ln(1+M)$
+and the two-batch penalty by the $r$-fold logarithm of $k$, truncated
+below at one at each step. Both lower bounds hold in expectation
+on fixed reference instances even for randomized improper outputs.
+The upper bounds use deterministic sample budgets.
 \end{abstract}
 
 \section{Introduction}
 
-How much can sources share when the same classifier is optimal for
-all of them? A predictor may miss a small region where one source has
-perfectly predictable labels. If each Bayes risk is hidden, the learner
-must find such regions to compete with each source's own optimum.
+A learner can pool data from many sources when they share a Bayes rule.
+The same pooled classifier can nevertheless miss a region that matters
+to just one source. If the learner must compete with each source's own
+unknown Bayes risk, how much does it help to see some data before deciding
+where to sample next?
 
-For this personalized benchmark, Hanashiro, Shetty, and
-Jaillet~\cite[Theorem~15 and Section~6]{hsj} proved an
-$\Omega(k\sqrt d/\eps)$ lower bound for a constant noise cap using repeated
-coordinates. They asked for the sharp dependence on $k$ and $d$.
+Consider first the cost of getting every source right at once. At a
+noise cap of $1/4$, fixed confidence and $0<\eps\le2^{-10}$,
+Sun~\cite[Theorem~1 and
+Corollary~3]{sun} obtains a lower bound of order
+$kd\ln(1/\eps)/\eps$ even with adaptive sampling and known feature laws.
+With all sample counts fixed in advance the sharp cost is
+$k[d\ln(1/\eps)+\ln k]/\eps$. These bounds settle the order for
+$\ln k=O(d\ln(1/\eps))$. Outside this range the cost of simultaneous
+success can dominate the cost of learning the classifiers.
 
-The August 2026 preprint \emph{When Sharing Fails Under Massart
-Noise}~\cite{august} used higher-order moment matching to delay
-informative coordinate collisions. For fixed $0<\eta<1/2$ and
-$\zeta>0$, it proved a near-linear $\Omega_{\eta,\zeta}(k d^{1-\zeta}/\eps)$
-lower bound in the small-$\eps$ regime. For polynomially small $\eps$,
-its bound has a factor $\exp(-C_\eta\sqrt{\ln d})$ relative to $kd/\eps$.
-At noise cap $\eta=1/4$ we remove the entire $d^{o(1)}$ loss, obtaining
-the exact order $\Theta(kd/\eps)$ for every $0<\eps\le1/64$ in the
-range of Theorem~\ref{thm:finite}. One random binary vector generates
-all informative labels. Given a full-rank feature matrix, their joint
-law agrees exactly with the noisy null law.
+\paragraph{Two batches.}
+We show that one opportunity to reallocate samples reduces the
+additional logarithm to $\ln(1+\ln k)$, and that this is sharp for
+every $k$ in the two-batch model. The first batch produces a common
+empirical risk minimizer, a rule in the class with the fewest
+training errors across all sources. A bound on the \emph{sum} of its disagreement
+probabilities leaves only $O(1+\ln k)$ sources on which it could be
+unacceptable. We do not know their identities. An independent part
+of the same batch compares the common fit to a local fit on each
+source. A missed error matters only on the short, unknown list.
+A false alarm costs a second fit, so it suffices to control the
+\emph{number} of false alarms. This asymmetry permits much coarser
+comparisons than simultaneous certification would require.
 
-Without a cardinality bound we prove a new separation for VC dimension
-$d$. The cost is $\Omega(kd\ln(1/\eps)/\eps)$, with the logarithm
-present even at $k=1$. Massart and N\'ed\'elec~\cite[Theorem~5]{mn}
-found a related logarithm in single-source minimax expected excess risk
-at fixed sample size. Our graph construction forces this cost at fixed
-confidence on every source under one null law, even with adaptive sampling.
+\paragraph{More batches.}
+For classes in which each rule can be positive on just one of many
+disjoint blocks, we determine the price of every further batch.
+Source distributions may mix blocks arbitrarily. The first screen
+uses pooled labels to control how many source--rule pairs can come
+from inactive blocks. Later screens need only preserve one good pair.
+When too many pairs survive, a majority already identifies the block.
+We reserve fitting data in the first batch so that the final selection
+costs no extra round. In the reverse direction, we bound the probability
+of a large allocation to the changed source \emph{before} that batch
+is observed. The two arguments give the same iterated logarithm.
 
-\section{Model and main results}\label{sec:model}
+\paragraph{Relation to earlier bounds.}
+Hanashiro, Shetty, and Jaillet~\cite[Theorems~13 and~15, Section~6]{hsj}
+distinguished the per-source objective (MDL-Mass) from competing with
+the largest Bayes risk. Their term $k\min\{1/\eps^2,d/\eps\}$ already
+gives $kd/\eps$ for $d\le1/\eps$ in their regime
+$\min\{d,1/\eps\}\ge4\cdot10^7$, $d\ge384\eps$,
+$\delta\le0.01/3$. Their repeated-coordinate argument gives
+$\Omega(k\sqrt d/\eps)$ at cap $0.49$ for $d\ge7\cdot10^{10}$
+and $\delta\le0.1/3$.
+Dewasurendra~\cite[Theorem~1 and Corollaries~2--3]{august} uses
+higher moments. For fixed $0<\eta<1/2$ and $\zeta>0$ the resulting
+bound is $\Omega_{\eta,\zeta}(kd^{1-\zeta}/\eps)$ for sufficiently
+large $d$ and sufficiently small $\eps$. For fixed $\beta>0$, sufficiently
+large $d$ and $\eps\le d^{-\beta}$ the dimension factor improves to
+$d\exp(-C_\eta\sqrt{\ln d})$ up to constants.
 
-Fix integers $d\ge64$, $k\ge1$ and accuracy $0<\eps\le1/64$. Let $H$
-be a known nonempty binary class on $\mathcal X$. Each request names
-a source $i\in[k]=\{1,\ldots,k\}$ and returns a fresh pair $(X,Y)\sim P_i$
-with feature marginal $\mu_i$ and label $Y\in\{0,1\}$. The learner
-may randomize, interleave requests adaptively and stop at a random
-time. It cannot select features, inspect them for free or relabel an
-earlier observation.
+Independently and contemporaneously, two December manuscripts derive
+the logarithmic VC lower bound using closely related finite-field
+constructions. Sun's preprint~\cite[Section~3]{sun} appeared on
+December 17, 2026. It uses affine graphs, a compensating change of
+noise, and a common reference law. Its fixed-cap theorem also treats
+confidence and gives a proper common one-batch upper bound. The
+\href{https://github.com/zxcipo753/exact-sample-complexity-multi-distribution-learning-under-massart-noise/releases/tag/v1.0.0}{first release of this paper}
+uses linear graphs with an exact second moment and a binary class
+with $2^d-1$ nonzero rules per block. The two-batch VC rate and the
+general block tradeoff are additions to that release. The single-source
+logarithm has an earlier counterpart in the fixed-sample expected-risk
+bound of Massart and N\'ed\'elec~\cite[Theorem~5]{mn} for classes
+realizing all subsets of a prescribed size on arbitrarily large
+finite sets.
 
-A common Bayes rule $\base\in H$ satisfies the Massart condition
+The iterated logarithm in our block theorem has a precedent in
+limited-round biased-coin search. For one best coin at fixed gap
+and confidence, Agarwal et al.~\cite[Theorems~1 and~4]{coins}
+give the corresponding upper bound and a lower bound with a factor
+$r^{-4}$. Our lower bound uses a rare informative
+event and controls expected cost on the reference alone, uniformly in
+the number of batches. In the upper bound the candidate pairs are
+built from the data and may share observations.
+
+Haghtalab, Montasser, and Qiao~\cite{hmq} study rounds in realizable
+and agnostic on-demand sampling. In the realizable personalized
+setting, Sun~\cite[Theorem~1 and Section~4]{sunreal} also reserves
+validation data within a batch. There a shared target makes no errors.
+Here its error can differ from one source to the next. We compare
+predictions to local fits and tolerate false alarms. The agnostic
+round bounds of Agrawal~\cite{agrawal} and Sun~\cite{sunagnostic}
+concern one classifier competing with the best worst-source risk.
+All sample bounds here are proved directly.
+
+\section{Model and results}\label{sec:model}
+
+Fix integers $d,k\ge1$, accuracy $0<\eps<1/16$ and failure probability
+$0<\delta\le1/10$. Let $H$ be a known nonempty binary class on
+$\mathcal X$. A request to source $i\in[k]=\{1,\ldots,k\}$ returns
+a fresh pair $(X,Y)\sim P_i$ with feature marginal $\mu_i$ and
+$Y\in\{0,1\}$. The learner may randomize and stop at a random time.
+It cannot select features, inspect them for free or relabel a past
+observation. In an $r$-batch procedure, $r\ge1$, all source counts
+in a batch are fixed using only private randomness and previous
+batches. All requested pairs are charged. Empty batches are allowed.
+With unrestricted adaptivity the learner can decide after each pair.
+
+A common Bayes rule $\base\in H$ satisfies
 \[
-  \eta_i(x)=P_i(Y\ne\base(x)\mid X=x)\le 1/4
-  \qquad\text{for $\mu_i$-almost every $x$, for each $i$.}
+ \eta_i(x)=P_i(Y\ne\base(x)\mid X=x)\le 1/4
+ \qquad\text{for $\mu_i$-almost every $x$, for each $i$.}
 \]
-Write $R_i(h)=P_i(h(X)\ne Y)$. The learner knows the cap but the risks
-$\Risk=R_i(\base)$ are hidden. On every admissible instance a valid
-learner must return predictors satisfying
+Write $R_i(h)=P_i(h(X)\ne Y)$. The learner knows the cap. It receives
+no instance-specific advice, feature laws or Bayes risks
+$\Risk=R_i(\base)$. On every admissible instance a valid learner
+must return predictors satisfying
 \[
-   R_i(\widehat h_i)-\Risk\le\eps \qquad (i\in[k])
+   R_i(\widehat h_i)-\Risk\le\eps\quad(i\in[k])
+   \qquad\text{with joint probability at least $1-\delta$.}
 \]
-with joint probability at least $9/10$. Nontermination counts as failure.
-Outputs may differ, lie outside $H$ and specify prediction probabilities
-in $[0,1]$. Risk averages over fresh prediction randomness. For any
-fixed predictor $h$, conditioning on the feature gives
+Nontermination counts as failure. Outputs may differ, lie outside $H$
+and specify prediction probabilities in $[0,1]$. Risk averages over
+fresh prediction randomness. For a fixed predictor, conditioning on
+the feature gives
 \begin{equation}\label{eq:risk}
- R_i(h)-\Risk
- =\int (1-2\eta_i(x))\,\Pr\{h(x)\ne\base(x)\}\,d\mu_i(x).
+ R_i(h)-\Risk=\int(1-2\eta_i(x))\,\Pr\{h(x)\ne\base(x)\}\,d\mu_i(x).
 \end{equation}
-Indeed, predicting the opposite of $\base(x)$ changes the conditional
-loss from $\eta_i(x)$ to $1-\eta_i(x)$.
+Thus excess risk is between half the disagreement probability and
+that probability.
 
-Let $N_i$ count requests to source $i$, possibly infinitely many, and let
-$N=\sum_iN_i$. Write $\cost(H,k,\eps)$ for the infimum, over valid
-learners for $H$, of the supremum of $\E N$ over admissible instances.
-For a family we take the supremum of these costs over its classes.
-We impose no computational constraints. We assume measurability of
-the rules, learners, empirical minimizers and sample events, including
-hypothesis existence events. This is automatic for our finite examples.
+Let $N_i$ count draws from source $i$ and $N=\sum_i N_i$, allowing
+infinity. Write $\cost_r(H)$ for the infimum over valid $r$-batch
+learners of the worst-case $\E N$, and $\cost_\infty(H)$ for the
+unrestricted cost. We suppress $k,\eps,\delta$. Only labeled draws
+are charged. Optimization, enumeration, arithmetic and random bits
+are unrestricted. We assume measurability of the rules, learners,
+empirical minimizers and sample events, including existence events
+over classes. Each lower-bound experiment uses a finite feature support.
 
-The VC dimension $\VC(H)$ is the largest size of a set on which $H$
-realizes every binary labeling, or infinity if unbounded. Let
-$\cost_{\rm fin}$ denote the worst cost for $\VC(H)\le d$ and
-$|H|\le2^{2d}$, and $\cost_{\rm VC}$ that for $\VC(H)\le d$ alone.
-Write $L=\ln(1/\eps)$.
-
-\begin{theorem}[Bounded cardinality]\label{thm:finite}
-For every $k$ there is a class $\binclass$ of VC dimension $d$ and size
-$1+k(2^d-1)$ with $\cost(\binclass,k,\eps)=\Theta(kd/\eps)$. On one
-fixed null instance every valid learner satisfies
-$\E_0 N>3kd/(16384\eps)$. For $k\le2^d$ the family cost is
-$\cost_{\rm fin}=\Theta(kd/\eps)$.
-\end{theorem}
-
-\begin{theorem}[Unrestricted cardinality]\label{thm:vc}
-For every $k$, with absolute constants $c,C>0$,
-\begin{equation}\label{eq:vc}
-  c\,\frac{kdL}{\eps}\ \le\ \cost_{\rm VC}\ \le\ C\,\frac{k(dL+\ln(10k))}{\eps}.
-\end{equation}
-For $k\le(1/\eps)^d$ the minimax rate is therefore
-$\Theta(kdL/\eps)$. For every $k$, the lower bound holds on a single
-null instance of an explicit class $\graphclass$ of VC dimension exactly
-$d$, with $q=2^{\lfloor\log_2(1/(8\eps))\rfloor}$. The cost of this
-class is $\Theta(kdL/\eps)$ for all $k$.
-\end{theorem}
-
-Both family statements hold also with $\VC(H)=d$. All upper bounds use
-deterministic sample budgets, so the matching rates apply to that cost
-criterion as well. The upper bounds for the two explicit classes allow
-arbitrary admissible source marginals, even ones that mix several blocks.
-For the unrestricted family, \eqref{eq:vc} leaves open whether an
-additional cost is necessary when $\ln k$ dominates $dL$.
-
-\section{Testing under adaptive sampling}\label{sec:test}
-
-Represent each source by an infinite sequence of independent labeled
-pairs, called its tape. Under a fixed instance the tapes and the learner's
-random seed are mutually independent. Let $\Null$ denote the law of a
-null experiment. For each $i$ let $\Alt$ mix alternatives that change
-only tape $i$. The parameter is drawn once, independently of the seed
-and the other tapes, and is held fixed on tape $i$. Each component is
-an admissible instance, so success probabilities can be averaged over
-the mixture. The mixed tape can have dependent entries.
-
-\begin{lemma}[Comparison before the next answer]\label{lem:cap}
-Suppose the first $b$ pairs of source $i$ have laws at total variation
-distance at most $\tau$ under $\Null$ and $\Alt$. Let $D_i$ be the
-same binary test of the output in both experiments, with $D_i=0$ on
-every run that never returns an output. If
+The VC dimension $\VC(H)$ is the largest size of a shattered set,
+on which every binary labeling occurs, or infinity if unbounded.
+Write $V_r(d)$ for the supremum of $\cost_r(H)$ over $\VC(H)\le d$.
+Let $L=\ln(1/\eps)$, $D=dL+\ln(1/\delta)$ and
 \[
-  \Null(D_i=1)\le 1/10,\qquad \Alt(D_i=1)\ge 9/10-\rho,
+ \lambda_1=\max\{1,\ln k\},\qquad
+ \lambda_{s+1}=\max\{1,\ln\lambda_s\},\qquad \lambda_\infty=1 .
 \]
-then
-\begin{equation}\label{eq:cross}
-  \Null(N_i>b)\ \ge\ 4/5-\rho-\tau .
+All constants in the bounds below are absolute, including in $r$.
+
+\begin{theorem}[Two batches for VC classes]\label{thm:vc}
+For every $k$,
+\begin{equation}\label{eq:vc}
+  V_1(d)=\Theta\!\left(\frac{k}{\eps}(D+\lambda_1)\right),
+  \qquad
+  V_2(d)=\Theta\!\left(\frac{k}{\eps}(D+\lambda_2)\right).
+\end{equation}
+For $3\le r\le\infty$ and some absolute constants $c,C>0$,
+\[
+  c\,\frac{k}{\eps}(D+\lambda_r)\ \le\ V_r(d)\
+       \le\ C\,\frac{k}{\eps}(D+\lambda_2).
+\]
+These bounds hold also for the supremum over $\VC(H)=d$.
+\end{theorem}
+
+In particular, the unrestricted rate is $\Theta(kD/\eps)$ for
+$k\le\exp(\exp D)$, equivalently $\lambda_2\le D$. When
+$\lambda_2/D$ is unbounded, the displayed bounds leave a gap.
+For example, at fixed $d,\eps,\delta$ as $k$ grows, one batch
+costs order $k\ln k$ and two cost order $k\ln\ln k$.
+
+Call $H$ a block class if it consists of zero and rules each vanishing
+outside a single one of $B$ disjoint blocks. Points outside the blocks
+are allowed. Let $U_r(B,M)$ be the worst cost over such classes with
+at most $M\ge1$ nonzero rules per block. Here $B,M$ are integers.
+The blocks and rules are known. There is no restriction on how
+sources distribute their mass among them.
+
+\begin{theorem}[Block classes]\label{thm:block}
+For $B\ge k$ and every $1\le r\le\infty$,
+\begin{equation}\label{eq:block}
+ U_r(B,M)=\Theta\!\left(\frac{k}{\eps}
+ \left[\ln(1+M)+\ln\min\{B/k,1/\eps\}+\ln(1/\delta)+\lambda_r\right]\right).
+\end{equation}
+The upper bound returns a single rule in $H$.
+\end{theorem}
+
+\begin{theorem}[Explicit witnesses and cardinality]\label{thm:finite}
+There are two $k$-block classes of VC dimension exactly $d$ with the
+sizes and costs below for all $r$. Put
+$q=2^{\max\{2,\lfloor\log_2(1/(8\eps))\rfloor\}}$.
+\[
+\begin{array}{c|c|c}
+ H & |H| & \cost_r(H)\\ \hline
+ \binclass & 1+k(2^d-1) &
+ \Theta((k/\eps)[d+\ln(1/\delta)+\lambda_r])\\
+ \graphclass & 1+kq^d &
+ \Theta((k/\eps)[dL+\ln(1/\delta)+\lambda_r])
+\end{array}
+\]
+For integers $S\ge2$ write $V_r(d,S)$ for the supremum defining
+$V_r(d)$ restricted to $|H|\le S$. Then
+\begin{equation}\label{eq:size}
+ V_r(d,S)=\Theta\!\left(\frac{k}{\eps}
+      [\min\{\ln S,dL+\lambda_r\}+\ln(1/\delta)]\right)
+\end{equation}
+for $r=1$ and every $S\ge2$, and for $r=2$ when $S\ge k^2$.
+For $S\ge k^2$ and $\lambda_2\le D$,
+\[
+ V_\infty(d,S)=\Theta\!\left(\frac{k}{\eps}
+      [\min\{\ln S,dL\}+\ln(1/\delta)]\right).
+\]
+In particular for $S=2^{2d}$ and $k\le2^d$ the cost is
+$\Theta((k/\eps)[d+\ln(1/\delta)])$ for every batch count,
+also at dimension exactly $d$.
+\end{theorem}
+
+All upper bounds use deterministic caps on $N$. For each of the
+two displayed classes a single reference instance forces all three cost terms for
+every valid learner, even if told the feature marginals. Thus the
+matching rates also hold for worst-case sample caps. We first prove
+the two-batch upper bound, then the block algorithm, and finally
+the common lower bounds and their applications.
+
+\section{From a pooled fit to a short list of sources}\label{sec:vcu}
+
+For a deterministic rule write $p_i(h)=\mu_i(h\ne\base)$. We will use
+one estimate both for the pooled fit and for the individual fits.
+The observations in the pooled sample are independent but need not
+have identical laws.
+
+\begin{lemma}[Pooled empirical minimization]\label{lem:erm}
+Consider $m$ independent observations with a common Bayes rule $\base$
+and the stated noise cap. Let $P(h)$ be the expected \emph{count} of
+disagreements with $\base$ over these observations. The probability
+that some empirical minimizer has $P(h)>t$ is at most
+\begin{equation}\label{eq:erm}
+\begin{cases}
+  |H|e^{-t/8} & \text{for finite $H$},\\
+  3(2em/d)^d e^{-t/36} & \text{for $\VC(H)\le d$, $m\ge d$, $t\ge8$}.
+\end{cases}
 \end{equation}
 \end{lemma}
 
 \begin{proof}
-Run the learner with its usual seed. At the first request for answer
-$b+1$ from source $i$, accept immediately, before observing the feature
-or label. If the learner finishes first, use $D_i$. Let $A_i$ be the
-acceptance indicator, set to zero on a nonterminating run without a
-crossing. Thus a crossing counts even if the original run never
-terminates. Pathwise,
-\begin{equation}\label{eq:path}
-   D_i\ \le\ A_i\ \le\ D_i+\ind\{N_i>b\}.
+For one draw let $Z$ be the loss of $h$ minus that of $\base$.
+On a disagreement $Z=1$ with conditional probability at least $3/4$,
+and $Z=-1$ otherwise. For $u=3/2$,
+\begin{equation}\label{eq:mgf}
+ \E[u^{-Z}\mid X]\le
+ \begin{cases}
+  1& h(X)=\base(X),\\
+  (3/4)u^{-1}+(1/4)u=7/8 & h(X)\ne\base(X).
+ \end{cases}
 \end{equation}
+The product of the factors is at least one if $h$ ties or beats
+$\base$. Its mean is at most $\exp(-P(h)/8)$, by independence and
+$1-x\le e^{-x}$. A union bound proves the finite assertion.
 
-For fixed seed and other tapes, any two continuations agreeing on the
-first $b$ entries of tape $i$ give the same $A_i$. Indeed, the histories
-agree at every step up to a crossing or finish, by induction. If neither
-occurs, both indicators are zero. Acceptance is a countable union of
-finite-history events, each witnessing a crossing or a positive finish.
-This defines a measurable event even on paths where no finite decision
-is reached.
+\paragraph{Counting restrictions.}
+Write $\Pi(m)$ for the largest number of distinct restrictions of
+$H$ to $m$ points. For $m\ge d$,
+\begin{equation}\label{eq:traces}
+   \Pi(m)\le\sum_{j=0}^d\binom mj\le(em/d)^d .
+\end{equation}
+Delete the last point. Count each prefix once, then add those admitting
+both last bits. The family of all prefixes has VC dimension at most $d$,
+and that of the doubled prefixes at most $d-1$, since a set shattered
+by the latter could be enlarged by the deleted point. Induction with
+Pascal's identity proves the first inequality (the sum is $2^m$ if
+$d\ge m$ and the dimension-zero bound is one). For the second inequality
+multiply the sum by $(d/m)^d$ and bound the result by $(1+d/m)^m$.
+Replacing predictions by disagreements with $\base$ preserves counts.
 
-Averaging over the seed and all other tapes therefore gives the same
-$[0,1]$-valued function of the prefix under the two laws. Total variation
-bounds the difference of its expectations, as one sees by integrating
-the probabilities of its upper level sets over $[0,1]$. On a finite
-space this distance is half the sum of absolute mass differences. Hence
-\[
-  \Null(N_i>b)+\Null(D_i=1)\ \ge\ \Null(A_i=1)
-  \ \ge\ \Alt(A_i=1)-\tau\ \ge\ \Alt(D_i=1)-\tau .
-\]
-This proves \eqref{eq:cross} directly on the stated null, without any
-termination or finite-expectation hypothesis on another instance.
+\paragraph{Sampling the features.}
+Let $F$ be the event that some $h$ with $P(h)>t$ has fewer than
+$t/4$ observed disagreements. For each first sample in $F$, consider
+any witnessing $h$. Its count on an independent copy of the sample
+has variance at most $P(h)$, so the probability of falling below
+half its mean is at most $4/P(h)\le1/2$. Integrating these section
+probabilities bounds $\Pr(F)$ by twice the probability that some
+trace has first count below $t/4$ and second count at least $t/2$.
+This argument requires no measurable choice of witness.
+
+Pair each observation with its copy and swap independently within
+each pair with probability $1/2$. This preserves the law even for
+different sources. Fix the original features and a trace with $w$
+ones in the combined sample. After swapping, the second count minus
+the first is a sum of at most $w$ independent fair signs. The joint
+event requires $w\ge t/2$ and a difference at least $w/3$, since the
+second count exceeds twice the first. A fair sign has exponential
+moment $\cosh v\le e^{v^2/2}$ by $(2j)!\ge2^j j!$. Taking $v=1/3$
+bounds the tail by $e^{-w/18}$. Hence $\Pr(F)\le2\Pi(2m)e^{-t/36}$.
+
+\paragraph{Sampling the labels.}
+Outside $F$, condition on the first sample's features. Each trace of
+a rule with $P(h)>t$ has at least $t/4$ disagreements. Conditional
+independence and \eqref{eq:mgf} bound its chance of tying or beating
+$\base$ by $(7/8)^{t/4}\le e^{-t/32}$. Identical traces have identical
+empirical losses. Adding $\Pi(m)e^{-t/32}$ to the feature bound gives
+\eqref{eq:erm}.
 \end{proof}
 
-When the right side of \eqref{eq:cross} exceeds $3/4$ for every $i$,
-linearity under the \emph{same} null gives
-\begin{equation}\label{eq:sum}
-   \E_0 N\ \ge\ (b+1)\sum_{i=1}^k\Null(N_i>b)
-       \ >\ \tfrac34 k(b+1).
+\paragraph{A useful budget.}
+For $0<\alpha<1/16$, $0<\beta<1$ put
+\begin{equation}\label{eq:n}
+ n(\alpha,\beta)=
+ \left\lceil\frac{256}{\alpha}\left[d\ln(1/\alpha)+\ln(3/\beta)\right]\right\rceil .
 \end{equation}
-No independence of the counts is needed. If $C_b$ counts the crossings,
-then $C_b\le k$ and $\E_0 C_b>3k/4$. It follows that
-$\Null(N>k(b+1)/2)\ge\Null(C_b>k/2)>1/2$.
+With $n=n(\alpha,\beta)$ observations on \emph{each} of $j$ sources,
+the pooled minimizer $g$ satisfies
+\begin{equation}\label{eq:sumupper}
+  \sum_{i=1}^j p_i(g)\le\alpha\max\{1,\ln j\}
+  \quad\text{except with probability at most $\beta$.}
+\end{equation}
+Indeed set $A=\ln(1/\alpha)+\ln(3/\beta)/d\ge8/3$ and
+$w=\max\{1,\ln j\}$. Then $n\le257dA/\alpha$ and
+$\ln(2ejn/d)\le8+\ln A+\ln(1/\alpha)+\ln j\le5Aw$,
+using $\ln A\le A/2$ and $9\le(7/2)A$.
+Apply \eqref{eq:erm} with $m=jn$, $t=n\alpha w$ and use $256/36>6$.
+For $j=1$ this gives the local guarantee. In one batch, separate fits
+with $\alpha=\eps,\ \beta=\delta/k$ prove the upper bound for $V_1$.
 
-If a learner stays within a cap precisely when its first label is one,
-conditioning on staying within the cap fixes that label. Comparing the prefix laws before running the learner avoids
-this selection effect.
+\subsection{Two batches}\label{sec:two}
 
-\section{The exact rate with a cardinality bound}\label{sec:finite}
+Write $w=\lambda_1$ and $\beta=\delta/(100w)$. In the first batch
+draw three independent samples per source as follows.
+\begin{enumerate}
+\item $n(\eps,\delta/4)$ pairs for a common pooled minimizer $g$,
+\item $n(\eps/8,\beta)$ pairs for a local minimizer $f_i$,
+\item $m=\lceil32\ln(1/\beta)/\eps\rceil$ pairs to compare $g$ and $f_i$.
+\end{enumerate}
+All three counts are set in advance. List source $i$ if the fraction
+of disagreements between $g$ and $f_i$ in its third sample exceeds
+$\eps/2$. If the list exceeds $8w+k/w$, stop and return $g$ everywhere.
+Otherwise, in the second batch use $n(\eps,\delta/(4k))$ new pairs
+for a local empirical minimizer on each listed source. Keep $g$ elsewhere.
 
-\subsection{A binary class with rare informative features}
+\begin{lemma}[Asymmetric screening]\label{lem:short}
+Except with probability at most $\delta/2$, the list has size at most
+$8w+k/w$ and contains every source with $p_i(g)>\eps$.
+\end{lemma}
+\begin{proof}
+By \eqref{eq:sumupper}, except with probability $\delta/4$ the sum of
+the $p_i(g)$ is at most $w\eps$. Condition on any such pooled fit.
+There are at most $w$ sources above $\eps$ and at most $8w$ above
+$\eps/8$. For a given $i$, with probability at least $1-\beta$,
+$p_i(f_i)\le\eps/8$. On this event the true disagreement between $g$
+and $f_i$ exceeds $7\eps/8$ if $p_i(g)>\eps$ and is at most $\eps/4$
+if $p_i(g)\le\eps/8$.
+
+For a binomial count $C$ with parameters $m,p$, the bound
+$\E a^C\le e^{mp(a-1)}$ for $a>0$ gives comparison error at most
+$e^{-m\eps/32}$ in either case. Use $a=1/2$ for the lower tail at
+mean at least $7m\eps/8$ and $a=2$ for the upper tail at mean at most
+$m\eps/4$, with $2/3\le\ln2\le3/4$. The third sample is independent
+of both fits. Thus a union bound on the sources above $\eps$ costs
+at most $2w\beta$. The expected number listed from those at or below
+$\eps/8$ is at most $2k\beta$, so exceeding $k/w$ of these costs
+at most $2w\beta$ by Markov's inequality. This proves the claim.
+\end{proof}
+
+Conditional on any list within the cap, the new fits all have disagreement at most
+$\eps$ except with probability $\delta/4$. By \eqref{eq:risk} this
+suffices. The first batch costs $O(k(D+\lambda_2)/\eps)$.
+The second costs $O((8w+k/w)(D+w)/\eps)=O(kD/\eps)$ since
+$w^2\le k$ (maximize $(\ln x)^2/x$ on $x\ge1$). This proves the
+two-batch upper bound, including $k=1$. The predictors in this
+argument may differ across sources.
+
+\section{One active block, any number of batches}\label{sec:block}
+
+We prove the upper bound of Theorem~\ref{thm:block}. Put
+$F=\min\{B/k,1/\eps\}$. If $\base$ is nonzero, call its block active.
+All other blocks are inactive, as are all blocks when $\base=0$.
+Write $a_i(h)=\mu_i(h=1)$. We need the active block only if
+\begin{equation}\label{eq:need}
+    \max_i a_i(\base)>\eps/2 .
+\end{equation}
+When this holds fix a witnessing source $i_*$ before sampling.
+Neither the witness nor the truth of \eqref{eq:need} is given to the learner.
+
+\subsection{A pooled list}
+
+For every nonzero rule $h$, its gain over zero on a draw is
+$Z_h=\ind\{h(X)=1\}(2Y-1)$. Given $n$ independent observations per
+source, write $S_h$ for the sum of these gains over all $kn$ draws
+and $C_{ih}$ for the number of draws from $i$ on which $h$ is positive.
+With $x=n\eps\ge1$, list the pairs
+\begin{equation}\label{eq:screen}
+     (i,h)\quad\text{such that}\quad S_h\ge x/16,\quad C_{ih}\ge x/16 .
+\end{equation}
+
+\begin{lemma}[Size and power of the screen]\label{lem:list}
+The expected number of inactive pairs on this list is at most
+$128kMF e^{-x/48}$. Under \eqref{eq:need} the pair $(i_*,\base)$
+is missing with probability at most $2e^{-x/32}$.
+\end{lemma}
+
+\begin{proof}
+Write $u=3/2$ as in \eqref{eq:mgf}. On the positive set of an
+inactive rule, $\base$ is zero. Given all
+features, let $C_h=\sum_i C_{ih}$. By \eqref{eq:mgf},
+$\E[u^{S_h}\mid\text{features}]\le e^{-C_h/8}$. At most
+$16C_h/x$ sources pass the count test. Since $\ln u\ge1/3$,
+the conditional expected number of listed pairs for this rule is at most
+\[
+   (16C_h/x)e^{-C_h/8} e^{-x/48}.
+\]
+Sum this expression over inactive rules in two ways. Using $C_h e^{-C_h/8}\le8$ and $x\ge1$
+gives $128BM e^{-x/48}$. Dropping $e^{-C_h/8}$ instead, use
+$\sum_h C_h\le knM$ since a feature belongs to at most one block.
+This gives $16kM e^{-x/48}/\eps$. Taking the smaller bound gives
+the claimed dependence on $F$.
+
+On the witnessing pair, apply \eqref{eq:mgf} to zero versus $\base$.
+Using $\ln u\le1/2$ gives
+\[
+ \Pr(S_{\base}<x/16)
+ \le u^{x/16}\exp\!\left(-\frac n8\sum_i a_i(\base)\right)
+ \le e^{-x/32}.
+\]
+For $C_{i_*\base}$ the mean is greater than $x/2$. The binomial
+bound with base $1/2$ gives probability at most
+$2^{x/16}e^{-x/4}\le e^{-x/32}$ of failing the count test.
+\end{proof}
+
+\subsection{Successive screens}
+
+Let $R$ be the smaller of $r$ and the first index $j$ with
+$\lambda_j=1$, also when $r=\infty$. In batch $s=1,\ldots,R$ use
+the levels, list thresholds and sample counts
+\begin{align}
+ v_s&=\lambda_{R-s+1},\qquad b_s=k e^{-2v_s},\label{eq:levels}\\
+ n_s&=\left\lceil\frac{128}{\eps}
+       \left(v_s+s+\ln(1000/\delta)+\ind\{s=1\}\ln(MF)\right)
+                    \right\rceil .\label{eq:sizes}
+\end{align}
+Here $v_1=\lambda_r$, $v_R=\lambda_1$ and $b_R<1$.
+The first batch uses $n_1$ draws per source for \eqref{eq:screen}.
+In each subsequent batch, take $n_s$ fresh draws from $i$ for
+each surviving pair $(i,h)$ and keep it if the sum of its new gains
+is at least $n_s\eps/16$. Counts for that entire batch are determined
+by the previous list.
+
+After each screen return zero if the list is empty. If its length
+exceeds $2b_s$, select the most frequent block, breaking ties
+arbitrarily. Otherwise continue. At the final screen select the
+most frequent block of any nonempty list.
+
+\paragraph{Analysis of selection.}
+It suffices that at every screen reached there are at most $b_s$
+inactive pairs and that the witnessing pair, when needed, survives.
+Indeed an oversized list then has a strict active majority, and the
+final list has no inactive pairs.
+
+For the first screen the probability of exceeding the inactive
+threshold is at most $128MF e^{2v_1-n_1\eps/48}$ by
+Lemma~\ref{lem:list}. In later batches the conditional pass probability
+of each inactive pair is at most $e^{-n_s\eps/48}$, by the same
+gain bound without the count test. There are at most $2b_{s-1}\le2k$
+input pairs. Thus the conditional probability of exceeding $b_s$
+is at most $2e^{2v_s-n_s\eps/48}$. The witness, if still present,
+fails a later screen with probability at most $e^{-n_s\eps/32}$,
+since its own source suffices for the gain estimate. All these
+bounds condition only on previous batches. By \eqref{eq:sizes},
+the sum of the two failure bounds at each step, including the first,
+is at most $130(\delta/1000)e^{-2s}$. Summing costs less than
+$\delta/2$.
+
+\paragraph{Fitting with no extra batch.}
+In batch one also set aside
+$\lceil16\ln(2(M+1)/\delta)/\eps\rceil$ independent pairs per
+source, concealed from all screens. On the selected block fit a
+pooled empirical minimizer over its rules and zero. Conditional on
+the selection we can compare with the restriction of $\base$ to the
+chosen block, extended by zero. This belongs to the fitted class
+even for an inactive choice. All compared rules coincide off that
+block and the loss bound \eqref{eq:mgf} holds on it. Thus the finite
+argument in Lemma~\ref{lem:erm} bounds the disagreement with the
+restriction by $\eps/2$ on each source except with probability
+$\delta/2$. If \eqref{eq:need} holds, successful selection loses no
+positive mass. Otherwise the omitted mass is at most $\eps/2$ per
+source, and returning zero is also safe. Equation~\eqref{eq:risk}
+finishes the accuracy proof.
+
+\paragraph{Total cost.}
+After the first batch the deterministic cap on additional draws is
+$\sum_{s=2}^R 2k e^{-2v_{s-1}}n_s$. We have $v_s\le e^{v_{s-1}}$.
+Once $v_{s-1}>1$ equality holds and $v_s\ge2v_{s-1}$.
+Only the first level can equal one if $R>1$. Thus
+$\sum_{s=2}^R(s+1)e^{-v_{s-1}}$ is bounded by an absolute constant
+(use $v_j\ge 2^{j-2}$ for $j\ge2$). The additional cost is
+$O(k\ln(1/\delta)/\eps)$. Including both first-batch samples proves
+the upper bound of \eqref{eq:block}.
+
+\section{Testing on one reference instance}\label{sec:test}
+
+Represent each source by an infinite tape of independent labeled
+pairs. Under a fixed instance the tapes and the learner's seed are
+mutually independent. Write $\Null$ for the reference law. For each
+$i$, $\Alt$ changes only tape $i$, possibly by drawing a parameter
+once and using it throughout that tape. Every component is admissible
+and the other tapes and seed retain their independent reference law.
+The mixed tape itself need not have independent entries.
+
+In all applications zero is Bayes under $\Null$ and the marginals
+are unchanged. Under a change on $i$ the common Bayes rule is positive
+on mass strictly greater than $4\eps$ there and zero on the other sources' supports.
+For a returned predictor put
+\begin{equation}\label{eq:test}
+   m_i=\int\Pr\{\widehat h_i(x)=1\}\,d\mu_i(x),
+   \qquad D_i=\ind\{m_i>2\eps\}.
+\end{equation}
+Set $D_i=0$ if no output is returned. Success implies disagreement
+at most $2\eps$ by \eqref{eq:risk}. Under $\Null$ this gives
+$m_i\le2\eps$ for all $i$. Under the change it gives
+$m_i>4\eps-2\eps=2\eps$ and $m_j\le2\eps$ for $j\ne i$. Thus on success
+the positive test, if any, uniquely identifies the changed source.
+This is a statistical test of the output. It costs the learner
+no validation samples.
+
+\begin{lemma}[Comparison before the next answer]\label{lem:cap}
+If the first $b$ entries of tape $i$ have total variation distance
+at most $\tau$ under $\Null$ and $\Alt$, then
+\begin{equation}\label{eq:cross}
+       \Null(N_i>b)\ge1-2\delta-\tau .
+\end{equation}
+\end{lemma}
+\begin{proof}
+Accept at the first request for entry $b+1$ of tape $i$, before
+observing the answer. If the learner finishes first, use $D_i$.
+Set the acceptance indicator $J_i$ to zero on an infinite run
+without a crossing. Pathwise,
+\[
+   D_i\le J_i\le D_i+\ind\{N_i>b\}.
+\]
+For a fixed seed and other tapes, any two continuations of the same
+prefix agree until a crossing or a finish, by induction on the
+history. If neither occurs both indicators are zero. Acceptance
+is a countable union of finite-history events. Averaging over the
+other tapes and seed gives the same $[0,1]$-valued function of
+the prefix in both experiments. Its expectations differ by at most
+$\tau$, by integration over its level sets. Thus
+$\Null(N_i>b)+\delta\ge\Null(J_i=1)\ge\Alt(J_i=1)-\tau
+\ge1-\delta-\tau$.
+\end{proof}
+
+The prefix is compared unconditionally. Conditioning on staying
+within the cap could already fix the first label. When $\tau<1/20$
+for every source, summing under the \emph{same} reference gives
+\begin{equation}\label{eq:sum}
+ \E_0N>\tfrac34 k(b+1),\qquad
+ \Null(N>k(b+1)/2)>1/2 .
+\end{equation}
+Indeed the expected number of crossings exceeds $3k/4$, so more
+than half the tapes cross with probability greater than $1/2$.
+
+\subsection{The cost of confidence and of limited adaptation}
+
+Suppose for each $i$ a rule in $H$ has positive region $A_i$ of
+mass $p_i\in(4\eps,16\eps]$ on source $i$ and zero mass elsewhere.
+Under $\Null$ the conditional label at each point of $A_i$ is Bernoulli$(1/4)$
+on that source. Define $\mathbb P_i$ by changing it to
+Bernoulli$(3/4)$, leaving all other conditionals unchanged.
+These changes preserve the Bayes risks.
+
+\begin{lemma}[Allocation before observation]\label{lem:batch}
+For these experiments every valid learner satisfies
+$\E_0 N=\Omega(k\ln(1/\delta)/\eps)$. With at most $r$ batches
+it also satisfies $\E_0 N=\Omega(k\lambda_r/\eps)$ with an absolute
+constant independent of $r$.
+\end{lemma}
+
+\begin{proof}
+We use the same noisy changes for two different comparisons.
+
+\paragraph{Confidence.}
+Let $E$ be the event of returning with all tests zero, of probability
+$z\ge1-\delta$ under $\Null$ and at most $\delta$ under each
+$\mathbb P_i$. Let $T_i$ count visits to $A_i$ on tape $i$.
+Each such answer has likelihood ratio at least $1/3$, and other
+answers have ratio one. Summing over finite returning histories
+and applying Jensen's inequality gives
+\[
+ \delta\ge\mathbb P_i(E)\ge\E_0[\ind_E 3^{-T_i}]
+      \ge z\,3^{-\E_0 T_i/z}.
+\]
+The identity $\E_0 T_i=p_i\E_0 N_i$ follows by summing over tape
+positions, since the request precedes the feature at each position.
+If an expectation is infinite the cost bound is immediate. Otherwise
+$\E_0 N_i\ge z\ln(z/\delta)/(p_i\ln3)$, as required.
+
+\paragraph{Moving between batches.}
+It remains to consider finite $r$ with $\lambda_r>1$. In particular
+$k\ge3$. Let $N_i(0)=0$ and let $N_i(s)$ be the cumulative count through batch $s$,
+padding by zeros in the batch allocations after a stop. Write
+\[
+ t=\eps\E_0N/k,\qquad v_s=\lambda_{r-s+1},\qquad
+ h_s=\lfloor v_s/(44\eps)\rfloor,\qquad h_0=0.
+\]
+Here $v_1=\lambda_r$, $v_r=\ln k$ and $v_s=e^{v_{s-1}}$ for $s>1$.
+Under $\Null$ the one-draw second moment of the likelihood ratio for
+$\mathbb P_i$ is $1+4p_i/3\le e^{22\eps}$. Indeed, on $A_i$ the
+ratio is $3$ for a one and $1/3$ for a zero. For any event $G$
+determined by $b$ entries of tape $i$, the other tapes and seed,
+Cauchy--Schwarz therefore gives
+\begin{equation}\label{eq:cs}
+   \mathbb P_i(G)\le\sqrt{e^{22\eps b}\Null(G)} .
+\end{equation}
+
+Consider $G_{is}=\{N_i(s-1)\le h_{s-1},\,N_i(s)>h_s\}$.
+This event uses at most $h_{s-1}$ answers from tape $i$. Exceeding
+that count before batch $s$ makes it false, and otherwise the allocation
+in batch $s$ is decided before any of its answers. A path that never
+starts the next batch contributes no new requests. By Markov's
+inequality the average over $i$ of $\Null(G_{is})$ is at most
+$44t/v_s$, since $h_s+1>v_s/(44\eps)$. Applying \eqref{eq:cs}
+and averaging by concavity of the square root gives
+\[
+ \frac1k\sum_i\mathbb P_i(G_{is})
+ \le\begin{cases}
+   \sqrt{44t/v_1}, &s=1,\\
+   \sqrt{44t}\,e^{-v_{s-1}/4}, &s>1 .
+ \end{cases}
+\]
+Since $v_j\ge2^{j-1}v_1$, the sum over $s$ is at most
+$C\sqrt{t/v_1}$ by $e^{-x/4}\le 2/\sqrt x$ and a geometric series.
+If $N_i(r)>h_r$, the first $s$ with $N_i(s)>h_s$ witnesses $G_{is}$.
+
+\paragraph{Decoding below the last threshold.}
+Let $E_i$ denote a return with $i$ the unique positive test.
+The events $E_i$ are disjoint and $\mathbb P_i(E_i)\ge1-\delta$.
+Apply \eqref{eq:cs} to $E_i\cap\{N_i\le h_r\}$, a prefix event
+by the same simulation as in Lemma~\ref{lem:cap}. Averaging gives
+\[
+  1-\delta\ \le\ C\sqrt{t/v_1}
+        +\sqrt{e^{22\eps h_r}/k}\ \le\ C\sqrt{t/v_1}+k^{-1/4}.
+\]
+Since $3^{-1/4}<0.8$, this forces $t=\Omega(v_1)$.
+\end{proof}
+
+\subsection{Many alternatives on a single tape}
+
+The following calculation charges the complexity of the local class
+on the very same reference. On each tape suppose we have a mixture
+of $m$ equally likely changes with one-draw likelihood ratios
+$\ell_a$ satisfying the separation in \eqref{eq:test}. More precisely,
+each change must produce the stated positive mass on that source
+and leave the other sources unchanged. Suppress the tape index.
+Assume the same $m,v$ work for all tapes, with
+\begin{equation}\label{eq:orth}
+ \E_0\ell_a\ell_c\le1\quad(a\ne c),\qquad
+ \E_0\ell_a^2\le1+v\quad(v>0).
+\end{equation}
+For the first $b$ pairs $U_1,\ldots,U_b$ the mixture likelihood is
+$W=m^{-1}\sum_a\prod_{j=1}^b\ell_a(U_j)$. The key stays fixed.
+Independence under the reference gives
+\begin{equation}\label{eq:moment}
+ \E_0(W-1)^2=m^{-2}\sum_{a,c}(\E_0\ell_a\ell_c)^b-1
+            \le\frac{(1+v)^b-1}{m}.
+\end{equation}
+Equality holds when every bound in \eqref{eq:orth} is attained.
+Take $b=\lfloor\ln(1+m/128)/\ln(1+v)\rfloor$. By Cauchy--Schwarz the
+prefix distance $\E_0|W-1|/2$ is at most $1/(2\sqrt{128})<1/20$.
+Applying \eqref{eq:sum} gives
+\begin{equation}\label{eq:localsum}
+   \E_0 N>\frac{3k}{4}\frac{\ln(1+m/128)}{\ln(1+v)} .
+\end{equation}
+This includes $b=0$. Concavity gives
+$\ln(1+m/128)\ge\ln(1+m)/128$. For $v=O(\eps)$ the cost is therefore
+$\Omega(k\ln(1+m)/\eps)$, with no restriction on adaptivity.
+
+\section{Classes attaining the bounds}\label{sec:examples}
+
+The two examples use the same likelihood calculation. On a region
+where the reference has label probability $a_0=1/4$, let $s_a$ be
+the alternative probability given the feature. Summing over the
+reference label yields
+\begin{equation}\label{eq:center}
+ \E_0[\ell_a\ell_c\mid X]
+     =1+\frac{(s_a-a_0)(s_c-a_0)}{a_0(1-a_0)} .
+\end{equation}
+On any unchanged region the conditional product has mean one.
+Both examples use pairwise independence within the informative
+part of the feature law.
+
+\subsection{A binary class with informative pairs}
 
 Use a default point $\bot$ and $k$ disjoint blocks
 $\{i\}\times\F_2^d\times\F_2^d$. Besides the zero rule, include all
@@ -254,135 +772,52 @@ and the only rule shared between blocks is zero. Thus $\binclass$ has
 VC dimension $d$ and size $1+k(2^d-1)$.
 
 Source $i$ returns the default point with label zero except with
-probability $32\eps$, when it draws a rare feature $(i,x,y)$ with
-$x,y$ independent and uniform. Under the null every rare label is an
+probability $\omega=\min\{32\eps,1\}$, when it draws an informative feature $(i,x,y)$ with
+$x,y$ independent and uniform. Under the reference each such label is an
 independent Bernoulli$(1/4)$ bit. The common Bayes rule is zero and
-each Bayes risk is $8\eps$. In alternative $(i,a)$ only source $i$
+each Bayes risk is $\omega/4$. In alternative $(i,a)$ only source $i$
 changes. Its labels are deterministic under $h_{i,a}$, which vanishes
 on the other sources' supports and is therefore a common Bayes rule.
 Its risk on $i$ is zero. All these laws meet the noise cap and have
-the same feature marginals. The mixture $\Alt$ uses a uniform key $a$,
-including the zero key.
+the same feature marginals. Mix uniformly over the $m=2^d-1$
+\emph{nonzero} keys. For each such $a$, $a\cdot x$ is fair by
+flipping a coordinate with nonzero coefficient, so the positive
+mass is $\omega/4\in(4\eps,8\eps]$. For distinct nonzero $a,c$ the two linear
+forms are independent over $\F_2$. The map
+$x\mapsto(a\cdot x,c\cdot x)$ is onto with equal fibers, and the
+same holds independently for $y$. Hence conditional on an informative draw
+the two predictions are independent Bernoulli$(1/4)$ bits. On that
+part of the law the fraction in \eqref{eq:center} has mean zero for
+distinct keys and one for a repeated key.
+Thus \eqref{eq:orth} holds with equality and $v=\omega\le32\eps$.
 
-For a returned predictor on source $i$, define its positive prediction
-mass and the output test by
-\begin{equation}\label{eq:test}
-   m_i=\int\Pr\{\widehat h_i(x)=1\}\,d\mu_i(x),
-   \qquad D_i=\ind\{m_i>4\eps\}.
-\end{equation}
-This test is a function of the output and the fixed marginal. The
-learner need not compute it. The null excess is at least $m_i/2$ by
-\eqref{eq:risk}. For $a\ne0$, changing a coordinate where $a$ is
-nonzero pairs each vector with another of opposite dot product.
-Hence each dot product is fair and the true positive region has mass
-$32\eps/4=8\eps$. On the changed source the excess is at least
-$8\eps-m_i$ from missed positives alone. Success thus implies
-\[
-  m_i\le 2\eps \quad\text{under the null},\qquad
-  m_i\ge 7\eps \quad\text{under a nonzero change}.
-\]
-Charging the whole zero-key probability gives the test conditions of
-Lemma~\ref{lem:cap} with $\rho=2^{-d}$.
-
-\subsection{Equality of the conditional label laws}
-
-Take $b=\lfloor d/(4096\eps)\rfloor$. The number $J$ of rare features
-among the first $b$ entries has mean $32\eps b\le d/128$, so
-$\Pr(J>d/4)\le1/32$. Conditional on $J=j$ and the rare locations,
-stack the $j$ ordered pairs as the $2j$ rows of a matrix $B$ over
-$\F_2$. Any nonzero linear combination of the rows is uniform, by
-fixing all but one participating row. Thus, for $j\le d/4$,
-\[
-   \Pr\{\operatorname{rank}(B)<2j\mid J=j\}
-      \le (2^{2j}-1)2^{-d}\le 2^{-d/2}.
-\]
-
-Now fix the entire feature prefix. At full row rank, $Ba=z$ has
-$2^{d-2j}$ solutions for every $z\in\F_2^{2j}$ by elimination. A label
-one requires a pair of bits $11$, whereas a zero permits three pairs.
-For any word $v\in\{0,1\}^j$ of weight $|v|$, the number of compatible
-keys and the conditional probability of that word are respectively
+\paragraph{An exact conditional identity.}
+There is a useful distinction between this second moment and matching
+the entire label law given the features. For the latter calculation
+only, include the zero key. Stack $j$ informative pairs as the $2j$ rows
+of a binary matrix. At full row rank every string of $2j$ dot
+products has $2^{d-2j}$ preimages. A one requires the pair $11$,
+whereas a zero permits three pairs. For a label word $w$ of length
+$j$ and Hamming weight $|w|$, the number of keys is
 \begin{equation}\label{eq:word}
-   2^{d-2j}3^{j-|v|},
-   \qquad (1/4)^{|v|}(3/4)^{j-|v|}.
+       2^{d-2j}3^{j-|w|} .
 \end{equation}
-This is the full null product law. Default labels are fixed and the
-formula includes $j=0$. Keeping the zero key makes the linear image
-uniform. Dropping it would remove one preimage of the all-zero word.
-
-Averaging conditional total variation over the common feature law
-gives $\tau\le1/32+2^{-d/2}$, since the distance is at most one on
-exceptional prefixes. For each source, \eqref{eq:cross} now gives
-\[
-  \Null(N_i>b)\ge 4/5-2^{-d}-1/32-2^{-d/2}>3/4
-  \qquad(d\ge64).
-\]
-Since $b+1>d/(4096\eps)$, \eqref{eq:sum} yields
-$\E_0N>3kd/(16384\eps)$, including at $d=64$ and $\eps=1/64$.
-
-\paragraph{Rank and stopping.}
-Suppose the three rare pairs are $(e_1,e_1),(e_2,e_2),(e_3,e_3)$.
-The first vectors have rank three, yet each label is fair
-under the mixture because the two bits in a pair coincide. Full row
-rank of the stacked matrix in \eqref{eq:word} prevents this failure.
-
-For a different example, fix the first three pairs to be
-$(e_1,e_2),(e_3,e_4),(e_5,e_6)$. Their label laws agree exactly.
-If the next pair repeats the first, the two labels on that pair
-coincide with probability one under the mixture and with probability
-$(1/4)^2+(3/4)^2=5/8$ under the null. Reading the next answer would
-therefore give a test with probability gap $3/8$ despite zero distance
-on the three-label prefix. Lemma~\ref{lem:cap} stops at the request.
-
-\subsection{Pooled empirical risk minimization}\label{sec:erm}
-
-The shared Bayes rule lets us pool losses. For $h\in H$ put
-$p_i=\mu_i(h\ne\base)$, and let $Z$ be the loss of $h$ minus the loss
-of $\base$ on a single observation. On a disagreement, $Z=1$ with
-conditional probability at least $3/4$ and $Z=-1$ otherwise. Setting
-$u=3/2$ gives
-\begin{equation}\label{eq:mgf}
-  \E_i u^{-Z}\le 1-p_i+p_i\bigl((3/4)u^{-1}+(1/4)u\bigr)
-     =1-p_i/8\le e^{-p_i/8}.
-\end{equation}
-Here $\E_i$ denotes expectation for one draw from source $i$.
-Take $n$ independent draws per source. If $h$ ties or beats $\base$
-in total loss on the pooled sample, then the product of the factors
-$u^{-Z}$ is at least one. Its expectation is at most
-$\exp(-n\sum_i p_i/8)$ by independence.
-
-Consequently, for a finite class $H$, accuracy $\alpha>0$ and
-$0<\delta<1$, a union bound over the rules shows that
-\begin{equation}\label{eq:erm}
-    n=\left\lceil\frac{8\ln(|H|/\delta)}{\alpha}\right\rceil
-    \qquad\text{draws per source}
-\end{equation}
-suffice for \emph{every} pooled empirical risk minimizer to have
-$\sum_i p_i\le\alpha$ with probability at least $1-\delta$.
-Equation~\eqref{eq:risk} bounds each excess by $p_i$. We can return the
-same minimizer on all sources and pay for just one union over $H$.
-
-With $\alpha=\eps$ and $\delta=1/10$, the budget is $O(kd/\eps)$ for
-$|H|\le2^{2d}$. When $k\le2^d$ the binary construction satisfies
-$1+k(2^d-1)\le2^{2d}$, proving the family statement in
-Theorem~\ref{thm:finite}. Section~\ref{sec:block} proves the matching
-bound for $\binclass$ when $k$ is arbitrarily large.
-
-\section{A logarithmic separation at fixed VC dimension}\label{sec:graphs}
-
-To increase the number of alternatives while keeping the dimension
-fixed, we use graphs of linear functions. A change in noise away from
-each graph keeps the marginal label probability fixed. This makes the
-centered likelihood ratios of distinct alternatives orthogonal.
+Dividing by $2^d$ gives the exact product law. Excluding zero removes
+one key from the all-zero word. Even with zero included, repeating
+the first pair after a nonempty full-rank prefix gives identical labels with probability one under the mixture
+and $5/8$ under the reference. This illustrates why the next answer
+must remain unread in Lemma~\ref{lem:cap}.
 
 \subsection{The graph class}
 
 Put
 \[
-  t=\left\lfloor\log_2\frac1{8\eps}\right\rfloor,\qquad
+  t=\max\left\{2,\left\lfloor\log_2\frac1{8\eps}\right\rfloor\right\},\qquad
   q=2^t,\qquad p=\frac1q .
 \]
-Then $t\ge3$, $8\eps\le p<16\eps$, and $p\le1/8$. For completeness,
+For $\eps\le1/32$ we have $8\eps\le p<16\eps$. For larger $\eps$
+we have $p=1/4>4\eps$. Thus $4\eps<p<16\eps$ and $p\le1/4$
+throughout. For completeness,
 a field $F$ of order $q$ can be obtained by splitting $z^q-z$ over an
 extension of $\F_2$. Repeatedly adjoin a root of an irreducible factor
 and remove a linear factor. A nonconstant divisor of smallest positive
@@ -413,8 +848,6 @@ forces equation $j$, so the labeling with only point $j$ negative
 is impossible. The zero rule also fails that labeling. This proves
 $\VC(\graphclass)=d$.
 
-\subsection{Compensating the background noise}
-
 Source $i$ draws features uniformly in its block. Let
 $I_a=\ind\{z=a\cdot x\}$. Uniformity gives
 \begin{equation}\label{eq:incidence}
@@ -423,345 +856,171 @@ $I_a=\ind\{z=a\cdot x\}$. Uniformity gives
 Indeed $(a-c)\cdot x=0$ with probability $1/q$, by solving for one
 coordinate, and then $z$ must hit one prescribed value.
 
-Under the null all labels are independent Bernoulli$(r)$ bits with
-$r=1/4$. For alternative $(i,a)$ change only source $i$, setting its
-conditional probability of label one to
+The common reference has independent Bernoulli$(a_0)$ labels.
+For alternative $(i,a)$ change only tape $i$, setting
 \begin{equation}\label{eq:noise}
-   s_a=\begin{cases}
-       1 & \text{if } I_a=1,\\[2pt]
-       (r-p)/(1-p) & \text{if } I_a=0.
-   \end{cases}
-   \qquad
-   s_a-r=\frac{1-r}{1-p}(I_a-p).
+  s_a=I_a+(1-I_a)\frac{a_0-p}{1-p},
+  \qquad s_a-a_0=\frac{1-a_0}{1-p}(I_a-p).
 \end{equation}
-Off the graph the noise lies in $[0,1/4]$. On the graph the label is
-one with certainty. Thus $g_{i,a}$ is a common Bayes rule, the changed
-risk is $r-p$, and the marginal probability of label one remains $r$.
-Under the null the zero rule is Bayes with risk $r$ on every source.
-
-For the test in \eqref{eq:test}, success under the null again gives
-$m_i\le2\eps$. Under any alternative, the missed graph mass contributes
-at least $p-m_i$ to the excess by \eqref{eq:risk}. Thus success requires
-$m_i\ge p-\eps\ge7\eps$. Lemma~\ref{lem:cap} applies with $\rho=0$.
-
-\subsection{A second moment for the entire prefix}
-
-Conditional on the feature, the one-draw likelihood ratio $\ell_a$
-of the changed source to the null is $s_a/r$ for a one and
-$(1-s_a)/(1-r)$ for a zero. Summing first over the null label, then
-over the feature, and using \eqref{eq:incidence}--\eqref{eq:noise} gives
-\begin{equation}\label{eq:orth}
-  \E_0\ell_a\ell_c
-    =1+\frac{\E[(s_a-r)(s_c-r)]}{r(1-r)}
-    =\begin{cases}
-      1 & a\ne c,\\
-      1+3/(q-1) & a=c.
-    \end{cases}
-\end{equation}
-The diagonal uses $\E(I_a-p)^2=p(1-p)$. Write $U_j$ for the $j$th
-labeled pair on this tape. For a uniform key fixed through $b$ draws,
-the mixture likelihood is the average of products
+Off the graph the noise lies in $[0,1/4]$. On it the label is
+one with certainty. Thus $g_{i,a}$ is a common Bayes rule, the
+changed risk is $a_0-p$, and the marginal label probability stays
+$a_0$. By \eqref{eq:incidence} and \eqref{eq:center},
 \[
-    W=\frac1{q^d}\sum_{a\in F^d}\prod_{j=1}^b\ell_a(U_j).
+   \E_0\ell_a\ell_c=1+\ind\{a=c\}\,\frac{3}{q-1}.
 \]
-Since $\E_0W=1$, independence under the null and \eqref{eq:orth} yield
-\begin{equation}\label{eq:moment}
-  \E_0(W-1)^2
-   = q^{-2d}\sum_{a,c\in F^d}(\E_0\ell_a\ell_c)^b-1
-   = \frac{(1+3/(q-1))^b-1}{q^d}.
-\end{equation}
-Choose $b=\lfloor(q-1)dt/12\rfloor$. The power in the numerator is
-at most $e^{dt/4}\le2^{dt/2}=q^{d/2}$ because $\ln2\ge1/2$.
-By Cauchy--Schwarz the prefix distance is
-$\tau=\E_0|W-1|/2\le q^{-d/4}/2<1/20$. Combining
-\eqref{eq:cross} and \eqref{eq:sum} gives
-\begin{equation}\label{eq:graphcost}
-   \E_0N>\frac{k(q-1)dt}{16}.
-\end{equation}
-Now $q-1\ge7q/8$, $q>1/(16\eps)$ and
-$\log_2(1/\eps)<t+4\le3t$, proving the lower bound of \eqref{eq:vc}.
+Any subset of $m$ distinct keys therefore gives equality in
+\eqref{eq:moment} with $v=3/(q-1)=3p/(1-p)\le64\eps$.
 
-\paragraph{A fixed class for one source.}
-At $\eps=1/(8q)$, dividing \eqref{eq:graphcost} by $kd/\eps$ gives
-a ratio greater than $(q-1)t/(128q)$, which diverges with $t$.
-The family supremum allows the class to depend on $\eps$. Even that
-freedom is unnecessary for $k=1$. Take disjoint copies of the graph
-domain for every $t\ge3$ and allow each rule to be nonzero on at most
-one copy. Include zero. The all-ones argument still gives VC dimension
-$d$. Supporting the feature law on the appropriate copy gives the
-same lower bound, since the output test already allows arbitrary
-predictors.
+\paragraph{Applying the tests.}
+In either example take any one nonzero rule per block for the
+separate noisy changes of Lemma~\ref{lem:batch}. These experiments
+share the reference used in the mixture calculation. The maximum
+of the three lower bounds is at least a third of their sum. Since
+$\ln q=\Theta(L)$ (use $t\ge2$ and $\log_2(1/\eps)<t+4$),
+\eqref{eq:localsum} proves the complexity terms for both classes.
+For $d\ge64$, $\ln(1+m/128)\ge(\ln m)/2$ for
+both full mixtures. In particular \eqref{eq:localsum} gives more
+than $3k(d-1)\ln2/(256\eps)$ in the binary case and more than
+$k(q-1)dt\ln2/8$ in the graph case, using $\ln(1+v)\le v$.
+The block upper bound with $B=k$ completes the two rows of
+Theorem~\ref{thm:finite}. The graph lower bounds and Section~\ref{sec:vcu}
+also finish Theorem~\ref{thm:vc}.
 
-\section{Learning the two classes for any number of sources}\label{sec:block}
+A single countable class can witness the VC lower bounds simultaneously
+for all $k$ and $\eps$ at fixed $d$. Take countably many disjoint
+blocks for each $t\ge2$, keeping zero and allowing a graph on only
+one block at a time. The same shattering argument applies. Restrict
+the source laws to the required $k$ blocks of the appropriate order.
+Predictions outside these blocks are immaterial.
 
-For large $k$, applying \eqref{eq:erm} directly to either class incurs
-a $\ln k$ term through its cardinality. We show how to select a single
-block before fitting the final classifier. The key is to count how many
-\emph{pairs} of sources and rules survive a preliminary test. A rule
-that is rarely positive can contribute only a few pairs. A rule that
-is frequently positive on an inactive block is unlikely to pass the test.
+\subsection{Two ways to limit the class}
 
-\begin{proposition}[Selection of one block]\label{prop:block}
-Let $H$ consist of zero and at most $M\ge1$ nonzero rules on each of
-$k$ disjoint blocks, each such rule vanishing outside its own block.
-Points outside all blocks are allowed. For arbitrary admissible source
-laws, a deterministic budget of $O(k\ln(2M)/\eps)$ labeled pairs
-suffices.
-\end{proposition}
+\paragraph{A total cardinality budget.}
+For every $S\ge2$ a pooled empirical minimizer with
+$\lceil8\ln(S/\delta)/\eps\rceil$ draws per source controls the
+sum of disagreements by $\eps$, by \eqref{eq:erm}. Take the cheaper
+of this and the corresponding VC budget in Theorem~\ref{thm:vc}.
+This proves the upper bounds in \eqref{eq:size}. When $\lambda_2\le D$
+the two-batch VC cost is $O(kD/\eps)$, giving the stated unrestricted
+upper bound as well.
 
-\begin{proof}
-Fix a common Bayes rule $\base$. If it is nonzero, call its block
-active. All other blocks are inactive, as are all blocks when
-$\base=0$. For this proof put $p_i(h)=\mu_i(h=1)$. We need to identify
-the active block only if
-\begin{equation}\label{eq:need}
-   \max_i p_i(\base)>\eps/2 .
-\end{equation}
-The algorithm need not know whether this condition holds.
-
-\paragraph{Screening.}
-Take $n=\lceil48\ln(10000M)/\eps\rceil$ fresh observations per source.
-For each nonzero rule $h$, its gain over zero on a draw is
+For $S\ge\max\{2,k^2\}$ retain
+$m=\min\{q^d,\lfloor(S-1)/k\rfloor\}$ graphs in each of $k$ blocks.
+This gives size at most $S$ and VC dimension at most $d$.
+Since $(S-1)/k\ge\sqrt S/2$ and is at least one,
+$\lfloor(S-1)/k\rfloor\ge\sqrt S/4$. Hence
+$\ln(1+m)=\Theta(\min\{dL,\ln S\})$. By \eqref{eq:localsum} and
+Lemma~\ref{lem:batch} the cost on the reference is at least
 \[
-   Z_h=\ind\{h(X)=1\}(2Y-1).
+ \Omega\!\left(\frac{k}{\eps}
+ [\min\{\ln S,dL\}+\ln(1/\delta)+\lambda_r]\right).
 \]
-Let $S_h$ be the sum of these gains over all $kn$ observations.
-Let $C_{ih}$ count observations from source $i$ on which $h$ predicts
-one. List all pairs $(i,h)$ satisfying
-\begin{equation}\label{eq:screen}
-   S_h\ge n\eps/16,\qquad C_{ih}\ge1 .
-\end{equation}
-When \eqref{eq:need} holds, fix a witnessing source $i_*$ before
-sampling. Applying \eqref{eq:mgf} to zero versus $\base$, and using
-$\ln u=\ln(3/2)\le1/2$, gives
-\[
- \Pr(S_{\base}<n\eps/16)
- \le u^{n\eps/16}\exp\!\left(-\frac n8\sum_i p_i(\base)\right)
- \le e^{-n\eps/32}.
-\]
-Also $\Pr(C_{i_*\base}=0)\le e^{-n\eps/2}$. The sum of these two
-bounds is below $1/100$, so the witnessing pair survives with
-probability greater than $99/100$.
+This suffices since $\min\{a,b+c\}\le\min\{a,b\}+c$ for $c\ge0$.
+In the special case $S=2^{2d}$ and $k\le2^d$, use the binary
+example for the lower bound at dimension exactly $d$ and the finite
+pooled upper bound for every batch count.
 
-For a rule $h$ on an inactive block, $\base$ is zero wherever $h$
-is positive. The calculation in \eqref{eq:mgf} gives
-$\E_i u^{Z_h}\le1-p_i(h)/8$. Write $T=n\sum_i p_i(h)$ and let $L_h$
-be the number of listed pairs with rule $h$. Then
-\begin{align}
- \E L_h
- &\le \E\left[\ind\{S_h\ge n\eps/16\}\sum_i C_{ih}\right]\notag\\
- &\le u^{-n\eps/16}\,u T e^{1/8-T/8}
- \ \le\ 24e^{-n\eps/48}.\label{eq:count}
-\end{align}
-For the middle bound, replace the indicator by $u^{S_h-n\eps/16}$
-and expand the counts over individual observations. A distinguished
-observation from $i$ contributes at most $u p_i(h)$ in expectation,
-including its own exponential factor. The remaining factors contribute
-at most $\exp(-T/8+p_i(h)/8)$ by independence. Summing proves the
-bound. The last step uses $\ln(3/2)\ge1/3$, $e^{1/8}<2$ and
-$T e^{-T/8}\le8$.
+\paragraph{Small classes in one batch.}
+If $2\le S<k^2$, put $m=\min\{S-1,k\}$. Use zero and $m$ singleton
+rules on distinct points, plus a default point on which all vanish.
+This class has VC dimension one. In one batch the expected counts
+depend only on the known inputs and the allocation rule. We can
+assume their sum is finite.
+Assign the $m$ points bijectively to the $m$ sources with smallest
+expected counts. Each of these sources draws its point with probability
+$8\eps$ and the default otherwise. All remaining sources always draw
+the default. Use Bernoulli$(1/4)$ labels throughout under the reference,
+and the noisy changes of Lemma~\ref{lem:batch} on the assigned points.
+The remaining tapes can be simulated independently without any draws
+from the $m$ sources. Adding them preserves every possible common
+Bayes rule, since all rules vanish at the default. Applying that lemma with $m$ sources and one
+batch, the assigned counts sum in expectation to at least
+$\Omega((m/\eps)[\ln(1+m)+\ln(1/\delta)])$. They sum to at most
+$m/k$ of the total in expectation. Since $\ln(1+m)\ge(\ln S)/2$,
+this proves \eqref{eq:size}. This placement argument uses the
+absence of advance information about the marginals.
 
-There are at most $kM$ inactive rules, so the expected number of
-inactive pairs is at most $24k/10000$. The probability of more than
-$k$ such pairs is at most $24/10000$. If the entire list is empty,
-return zero. If it contains more than $2k$ pairs, choose the block
-represented most often, breaking ties arbitrarily. With at most $k$
-inactive pairs, the active block then has a strict majority. For
-a list of size between one and $2k$, perform the following tournament.
+\paragraph{More blocks than sources.}
+To finish Theorem~\ref{thm:block}, use the binary class with
+dimension $\lfloor\log_2(M+1)\rfloor$ on $k$ blocks, leaving any
+extra blocks unused. This gives all terms except $\ln F$, where
+$F=\min\{B/k,1/\eps\}$.
+For that term assign each source
+$m=\lfloor\min\{B/k,1/p\}\rfloor$ distinct singleton blocks,
+where $p=\min\{8\eps,1/4\}>4\eps$, with no block shared. Include
+the singleton rules and zero. Source $i$ puts mass $p$ on each of
+its points and the remainder on a
+default point. The reference has Bernoulli$(1/4)$ labels throughout.
+Change only source $i$ by \eqref{eq:noise}, now taking $I_a$ to
+indicate one of its points. The diagonal increment is $3p/(1-p)$
+and distinct indicators have covariance $-p^2$, so the cross moments
+are below one. Equation~\eqref{eq:localsum} applies, and $m\ge F/16$.
+The two examples lower-bound the same family supremum, proving
+\eqref{eq:block}.
 
-\paragraph{Comparing the survivors.}
-The population score of a pair is
-\[
-  G(i,h)=\frac{\E_i Z_h}{p_i(h)+\eps}.
-\]
-Every inactive pair has score at most zero. Under \eqref{eq:need},
-the witnessing pair has score greater than $1/6$ because
-$\E_{i_*}Z_{\base}\ge p_{i_*}(\base)/2$.
+\section{Scope}\label{sec:scope}
 
-Use $m$ new draws of source $i$ to estimate $G$ by replacing
-$\E_i Z_h$ and $p=p_i(h)=\E_i|Z_h|$ with their sample means.
-Both means have variance at most $p/m$ since $Z_h^2=|Z_h|$.
-For $0<\gamma\le1$, the probability that either error exceeds
-$\gamma(p+\eps)/4$ is at most
-\[
-   \frac{32p}{m\gamma^2(p+\eps)^2}
-       \le\frac{32}{m\gamma^2\eps}
-\]
-by the second-moment inequality. Otherwise the estimated denominator
-is at least $3(p+\eps)/4$. Subtracting the ratios and using $|G|\le1$
-bounds the score error by $2\gamma/3\le\gamma$.
+The information hidden by the model matters. The binary mixture
+changes a Bayes risk from $\omega/4$ to zero and the graph mixture
+changes it from $1/4$ to $1/4-1/q$. Revealing those risks would
+separate these experiments immediately. The allocation lower bound
+in Lemma~\ref{lem:batch} survives such disclosure because its changes
+leave the risks fixed.
 
-In round $s=1,2,\ldots$, pair the survivors before taking fresh samples
-and give any unpaired survivor a bye. In each match advance the larger
-estimated score, with arbitrary tie breaking. Use independent samples
-for each competitor with
-\[
-  \gamma_s=\frac{1}{64s^2},\qquad
-  m_s=\left\lceil\frac{12800s^2}{\gamma_s^2\eps}\right\rceil .
-\]
-Continue to one survivor and choose its block.
+The benchmark matters as well. In the binary example with $k\ge2$,
+after a deterministic nonzero change the zero rule has maximum risk
+$\omega/4$, the smallest possible since an unchanged source has that
+Bayes risk. Yet its excess on the changed source is $\omega/4>\eps$.
 
-Suppose the witnessing pair was listed. Track it through the rounds,
-following the winner of its match whenever it loses. Conditional on
-the past, the chance that either estimate in the tracked match errs by
-more than $\gamma_s$ is at most $2/(400s^2)$. Since
-$\sum_{s\ge1}s^{-2}\le2$ by integral comparison, all tracked matches
-meet their error bounds except with probability at most $1/100$.
-When these estimates are accurate, the tracked score decreases by
-at most $2\gamma_s$ per round, at most $1/16$ in total. Thus the
-winner has positive score and belongs to the active block.
+The strict mass gap in the allocation test is essential. If the
+changed set has mass exactly $4\eps$, predicting one with probability
+$1/2$ on that set and zero elsewhere incurs excess exactly $\eps$
+under both the reference and its noisy change. At $\eps=1/16$ the
+binary and graph examples both reach this boundary for the changes
+in Lemma~\ref{lem:batch}. This limits the test, without establishing
+a transition in the minimax rate.
 
-With an initial list of size $a\le2k$, each round actually played has
-$\lceil a/2^{s-1}\rceil\le2a/2^{s-1}$ competitors. Since
-$m_s=O(s^6/\eps)$ and $\sum_{s\ge1}s^6/2^s$ converges, the tournament
-uses a deterministic budget of $O(k/\eps)$ draws.
-
-\paragraph{Final fit.}
-On the chosen block, use a new independent sample to fit a pooled
-empirical minimizer over its rules and zero. Apply \eqref{eq:erm}
-with class size at most $M+1$, $\alpha=\eps/2$, and $\delta=1/100$.
-To justify this step even on a wrongly chosen block, take the
-restriction of $\base$ to that block, extended by zero elsewhere.
-It belongs to the fitted class. All comparisons with it vanish off
-the block and obey \eqref{eq:mgf} on the block. Conditional on the
-selection, the fitted rule thus disagrees with the restriction on
-mass at most $\eps/2$ on each source except with probability $1/100$.
-
-If the active block was found, there is no missed positive mass
-outside it. If \eqref{eq:need} fails, that mass is at most $\eps/2$
-on every source, and the empty-list decision to return zero is also
-valid. Equation~\eqref{eq:risk} bounds the excess by the total
-disagreement. The failure probabilities sum to at most
-$3/100+24/10000<1/10$. Screening and fitting each cost
-$O(k\ln(2M)/\eps)$, proving the claim.
-\end{proof}
-
-For $\binclass$ take $M=2^d-1$, completing Theorem~\ref{thm:finite}.
-For $\graphclass$ take $M=q^d$. Then $\ln(2M)=\Theta(dL)$ and
-\eqref{eq:graphcost} gives the matching lower bound for all $k$.
-
-\section{The upper bound under a VC restriction alone}\label{sec:vcu}
-
-It remains to prove the general upper bound in Theorem~\ref{thm:vc}.
-For one source let $p(h)=\mu(h\ne\base)$. We first bound the chance
-that a rule with $p(h)>\eps$ disagrees too rarely on the sampled
-features. We then control the labels conditional on those features.
-
-\paragraph{Counting restrictions.}
-Write $\Pi(m)$ for the largest number of distinct restrictions of
-$H$ to $m$ points. If $\VC(H)\le d$ and $m\ge d$, then
-\begin{equation}\label{eq:traces}
-   \Pi(m)\le\sum_{j=0}^d\binom mj\le(em/d)^d.
-\end{equation}
-Delete the last point. Count each prefix once, then add those admitting
-both last bits. The family of all prefixes has VC dimension at most $d$,
-and that of the doubled prefixes at most $d-1$, since a set shattered
-by the latter could be enlarged by the deleted point. Induction with
-Pascal's identity proves the first inequality, starting with at most
-one restriction at length or dimension zero. Repetitions of points
-cannot increase the bound. For the second inequality, multiply the sum
-by $(d/m)^d$, bound it by $(1+d/m)^m\le e^d$, then divide back.
-Replacing predictions by disagreements with $\base$ preserves counts.
-
-\paragraph{Sampling the features.}
-For $n\ge d$ with $n\eps\ge8$, let $B$ be the event that some $h$
-with $p(h)>\eps$ has fewer than $n\eps/4$ disagreements on $n$ draws.
-For each fixed first sample in $B$, consider any witnessing $h$.
-Its disagreement count on an independent second sample of size $n$
-has mean $np(h)$ and variance at most $np(h)$. The probability of
-falling below half its mean is at most $4/(np(h))\le1/2$.
-Thus for every such first sample, the probability over the second
-sample that \emph{some} trace has first count below $n\eps/4$ and
-second count at least $n\eps/2$ is at least $1/2$. Integrating these
-section probabilities bounds $\Pr(B)$ by twice the probability of the
-joint count event. No measurable choice of witnesses across first
-samples is required.
-
-Pair the two samples by position and independently swap each pair with
-probability $1/2$, preserving the joint law. Fix the original features
-and one disagreement trace with $r$ ones in the combined sample.
-After swapping, the second count minus the first is a sum of at most
-$r$ independent fair signs, one for each pair with exactly one
-disagreement. The joint count event requires $r\ge n\eps/2$ and
-a difference at least $r/3$, since the second count exceeds twice
-the first. A fair sign has exponential moment
-$\cosh v\le e^{v^2/2}$ by the series bound $(2j)!\ge2^j j!$.
-Using $v=1/3$, the conditional tail is at most
-$\exp(rv^2/2-vr/3)=e^{-r/18}$. A union over traces gives
-\[
-    \Pr(B)\le 2\Pi(2n)e^{-n\eps/36}.
-\]
-
-\paragraph{Sampling the labels.}
-Outside $B$, condition on the first sample's features. Every trace from
-a rule with $p(h)>\eps$ has at least $n\eps/4$ disagreements. On each,
-the conditional exponential moment in \eqref{eq:mgf} is at most $7/8$.
-Conditional independence of the labels bounds the probability of
-tying or beating $\base$ by $(7/8)^{n\eps/4}\le e^{-n\eps/32}$ for
-that trace. Identical traces have identical empirical loss. Combining
-the two estimates with \eqref{eq:risk} and \eqref{eq:traces}, the
-failure probability for any empirical minimizer on this source is at
-most
-\[
-  2\Pi(2n)e^{-n\eps/36}+\Pi(n)e^{-n\eps/32}
-   \ \le\ 3(2en/d)^d e^{-n\eps/36}.
-\]
-Take $A=L+\ln(100k)/d$ and $n=\lceil1024dA/\eps\rceil$. Then $A\ge4$,
-$n\le1025dA/\eps$, and
-\[
-   \ln(2en/d)\le9+\ln A+L\le5A ,
-\]
-where $2050<e^8$. The failure bound is below $1/(10k)$ since
-$1024/36-5>1$ and $dA\ge\ln(100k)$. A separate empirical minimizer
-for each source and a union bound now give \eqref{eq:vc}. When
-$k\le(1/\eps)^d$, we have $\ln k\le dL$, completing the proof of
-Theorem~\ref{thm:vc}.
-
-\section{Scope and finite checks}\label{sec:scope}
-
-\paragraph{Information and objective.}
-The constructions allow the learner to know the feature marginals,
-which coincide under the null and the alternatives. Revealing the
-actual Bayes risks would distinguish the experiments immediately.
-The binary risk changes from $8\eps$ to zero and the graph risk from
-$1/4$ to $1/4-1/q$ on the changed source.
-
-A worst-source objective also behaves differently. In the binary
-construction with $k\ge2$ and a nonzero change, an unchanged source
-has Bayes risk $8\eps$. The zero rule attains maximum risk $8\eps$,
-the smallest possible maximum. Its excess on the changed source is
-nevertheless $8\eps$. Competing separately with each source's Bayes
-risk is what makes the output test informative.
-
-\paragraph{Finite checks.}
-The companion program \texttt{verify.py} uses exact integer and rational
-arithmetic. For $d=6$ and three rare pairs forming a basis,
-\eqref{eq:word} gives the eight counts
-$(27,9,9,3,9,3,3,1)$ in lexicographic order. Grouping row prefixes by
-their span counts $20\,158\,709\,760$ ordered bases. The program
-checks the label law on representatives and the permutations induced
-by elementary row operations. Repeating the first pair three times
-instead gives total variation $9/16$ from the product law.
-
-For a two-source adaptive procedure, the program varies the suffix
-after the cap across $65\,536$ choices of prefix, seed and auxiliary
-bit. The capped event is unchanged throughout, although the final
-uncapped output changes on $23\,040$ inputs. Over $\F_8$ the program
-checks \eqref{eq:orth} on $4\,096$ ordered graph pairs, obtaining
-$10/7$ on the diagonal and one off it. Direct summation over $16\,384$
-two-draw tapes in dimension one also verifies \eqref{eq:moment}.
-These small examples test the identities used in the proofs.
+The companion program \texttt{verify.py} checks finite instances of
+the likelihood identities, the prefix comparison and the screening
+bounds by exact arithmetic. The general proofs do not rely on
+enumeration. The two-batch screen uses a bound on the total
+disagreement of the pooled fit and accurate local comparisons. The
+block algorithm can keep screening because every useful pair points
+to the same block. The VC bound alone gives no such promise.
 
 \section*{AI Disclosure}
 Peiwei Wu and Qian Peng conceived the research program, shaped the theoretical framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
 
 \begin{thebibliography}{9}
+\bibitem{coins}
+Arpit Agarwal, Shivani Agarwal, Sepehr Assadi, and Sanjeev Khanna.
+\newblock \href{https://proceedings.mlr.press/v65/agarwal17c.html}{Learning
+with limited rounds of adaptivity: Coin tossing, multi-armed bandits,
+and ranking from pairwise comparisons}.
+\newblock In \emph{Proceedings of the 30th Conference on Learning Theory},
+Proceedings of Machine Learning Research 65, 39--75, 2017.
+
+\bibitem{agrawal}
+Siddharth Agrawal.
+\newblock \emph{Near-optimal agnostic multi-distribution learning needs
+polynomially many sampling rounds}.
+\newblock Preprint, Zenodo, December 23, 2026.
+\newblock \href{https://doi.org/10.5281/zenodo.25584056}{doi:10.5281/zenodo.25584056}.
+
 \bibitem{august}
-Anonymous.
+Pahan Dewasurendra.
 \newblock \emph{When Sharing Fails Under Massart Noise: Near-Linear
 Lower Bounds for Multi-Distribution Learning}.
 \newblock Preprint, Zenodo, August 11, 2026.
 \newblock \href{https://doi.org/10.5281/zenodo.21881501}{doi:10.5281/zenodo.21881501}.
+The PDF byline is used here. The deposit lists Anonymous.
+
+\bibitem{hmq}
+Nika Haghtalab, Omar Montasser, and Mingda Qiao.
+\newblock \href{https://arxiv.org/abs/2511.15507}{Sample-adaptivity
+tradeoff in on-demand sampling}.
+\newblock \emph{Advances in Neural Information Processing Systems} 38, 2025.
 
 \bibitem{hsj}
 Rafael Hanashiro, Abhishek Shetty, and Patrick Jaillet.
@@ -776,5 +1035,24 @@ Pascal Massart and \'Elodie N\'ed\'elec.
 \newblock Risk bounds for statistical learning.
 \newblock \emph{The Annals of Statistics} 34(5), 2326--2366, 2006.
 \newblock \href{https://doi.org/10.1214/009053606000000786}{doi:10.1214/009053606000000786}.
+
+\bibitem{sun}
+Qian Sun.
+\newblock \emph{The Cost of Per-Source Risk Guarantees in Multi-Distribution Learning}.
+\newblock Preprint, Zenodo, December 17, 2026.
+\newblock \href{https://doi.org/10.5281/zenodo.25336625}{doi:10.5281/zenodo.25336625}.
+
+\bibitem{sunreal}
+Qian Sun.
+\newblock \emph{The Sample Complexity of Batched Multi-Distribution Learning}.
+\newblock Preprint, Zenodo, December 17, 2026.
+\newblock \href{https://doi.org/10.5281/zenodo.25336755}{doi:10.5281/zenodo.25336755}.
+
+\bibitem{sunagnostic}
+Qian Sun.
+\newblock \emph{The Cube-Root Round Complexity of Agnostic
+Multi-Distribution Learning}.
+\newblock Preprint, Zenodo, December 24, 2026.
+\newblock \href{https://doi.org/10.5281/zenodo.25606728}{doi:10.5281/zenodo.25606728}.
 \end{thebibliography}
 \end{document}

@@ -107,48 +107,80 @@ def binary():
     )
 
 
-def cap_constants():
-    worst = Q(4, 5) - Q(1, pow(2, 64)) - Q(1, 32) - Q(1, pow(2, 32))
-    check(worst > Q(3, 4), "uniform crossing margin")
-    for d in [64, 65, 66, 67, 95, 128, 257]:
-        for eps in [Q(1, 64), Q(13, 1000), Q(1, 128), Q(1, 4096), Q(5, 1234567)]:
-            pre = Q(d, 4096) / eps
-            b = int(pre)
-            check(1 <= b <= pre < b + 1, "floor")
-            bound = b * 32 * eps / Q(d, 4)
-            rank = Q(pow(2, 2 * (d // 4)) - 1, pow(2, d))
-            check(bound <= Q(1, 32) and rank <= Q(1, pow(2, 32)), "tape tail")
-            check(Q(4, 5) - Q(1, pow(2, d)) - bound - rank >= worst, "crossing")
-            check((b + 1) * Q(3, 4) > Q(3 * d, 16384) / eps, "sample conversion")
-            k = pow(2, d)
-            check(1 + k * (pow(2, d) - 1) <= pow(2, 2 * d), "class size")
-    # Exact feature-bad probability at a nontrivial binomial cap.
-    d, eps = 64, Q(1, 4096)
-    b, rare = int(Q(d, 4096) / eps), 32 * eps
-    good, total = Q(0), Q(0)
-    for j in range(b + 1):
-        mass = comb(b, j) * pow(rare, j) * pow(1 - rare, b - j)
-        total += mass
-        if 4 * j <= d:
-            good += mass * prod(1 - Q(pow(2, i), pow(2, d)) for i in range(2 * j))
-    check(total == 1 and 0 < 1 - good < Q(1, 32) + Q(1, pow(2, 32)), "exact bad tape")
-    # Positive prediction masses in units of epsilon, including default.
+def mixtures():
+    """Average conditional label products directly, with zero excluded."""
+    for d in range(1, 5):
+        space = range(1 << d)
+        keys = list(space)[1:]
+        support = {
+            a: {(x, y) for x, y in product(space, repeat=2) if h(a, x, y)}
+            for a in keys
+        }
+        total = len(space) ** 2
+        for a, c in product(keys, repeat=2):
+            both = len(support[a] & support[c])
+            neither = total - len(support[a] | support[c])
+            # Under the reference only agreement of the two deterministic
+            # alternatives contributes. The reciprocal masses are 4 and 4/3.
+            cross = Q(4 * both, total) + Q(4 * neither, 3 * total)
+            check(cross == 1 + int(a == c), "binary conditional moment")
+            for eps in (Q(1, 64), Q(1, 97), Q(1, 32), Q(1, 17)):
+                rare = min(32 * eps, Q(1))
+                mass = Q(len(support[a]), total) * rare
+                check(4 * eps < mass == rare / 4 <= 8 * eps, "signal")
+                check(1 + rare * (cross - 1) == 1 + rare * (a == c),
+                      "binary marginal moment")
+    # Verify saturation and dyadic rounding right up to the excluded endpoint.
+    for den in range(17, 2049):
+        eps = Q(1, den)
+        q = 4
+        while 2 * q <= Q(den, 8):
+            q *= 2
+        p = Q(1, q)
+        check(4 * eps < p < 16 * eps and p <= Q(1, 4), "dyadic mass")
+        check(0 <= (Q(1, 4) - p) / (1 - p) <= Q(1, 4), "compensation")
+        check(Q(3, q - 1) <= 64 * eps, "diagonal bound")
+    eps = Q(1, 16)
+    mass = Q(1, 4)
+    check(mass / 2 == 2 * eps and Q(1, 2) * mass / 2 == eps,
+          "half prediction on a set of mass four epsilon")
+    # Disjoint singleton changes. Include all remaining mass at the default.
+    for m in range(1, 9):
+        p, r = Q(1, 8), Q(1, 4)
+        weights = [p] * m + [1 - m * p]
+        alt = [[Q(1) if j == a else (r - p) / (1 - p) for j in range(m + 1)]
+               for a in range(m)]
+        for a, c in product(range(m), repeat=2):
+            value = sum(w * (x * y / r + (1 - x) * (1 - y) / (1 - r))
+                        for w, x, y in zip(weights, alt[a], alt[c]))
+            check(value == (1 + 3 * p / (1 - p) if a == c
+                            else 1 - 3 * (p / (1 - p)) ** 2), "disjoint moment")
+    print("PASS mixtures | nonzero binary keys, disjoint singleton changes")
+
+
+def prefix_thresholds():
+    """Find the largest integer b by powering, without logarithms."""
+    floors = set()
+    for m in (1, 2, 7, 8, 63, 64, 127, 128, 512, 2**64 - 1):
+        for v in (Q(1, 2), Q(1, 8), Q(3, 7), Q(3, 31)):
+            b, power = 0, Q(1)
+            while (power * (1 + v) - 1) * 128 <= m:
+                power *= 1 + v
+                b += 1
+            floors.add(b)
+            check(128 * (power - 1) <= m < 128 * (power * (1 + v) - 1),
+                  "prefix floor")
+            check((power - 1) / (4 * m) < Q(1, 20)**2, "prefix variation")
+    check(0 in floors and max(floors) > 1, "zero and positive caps")
+    # Old small-accuracy subrange with positive mass exactly 8 epsilon.
+    # Use half-epsilon units and test both kinds of change.
     for hit, false, default in product(range(17), range(49), range(5)):
         tp, fp, extra = Q(hit, 2), Q(false, 2), Q(default, 2)
-        m = tp + fp + extra
-        check((tp + fp) / 2 + extra > 1 or m <= 2, "null risk")
-        check(8 - tp + fp + extra > 1 or m >= 7, "switch risk")
-    # In units of epsilon the all-zero rule has risk 8 on BOTH sources
-    # after a nonzero switch, yet the Bayes risks are 0 and 8.
-    own_risks = (0, 8)
-    zero_risks = (32 * Q(1, 4), 32 * Q(1, 4))
-    check(
-        max(zero_risks) == max(own_risks) and zero_risks[0] > own_risks[0] + 1,
-        "worst-source control",
-    )
-    print(
-        "PASS binary cap | exact binomial/rank sum, floors, 2 vs 7 separation, crossing > 3/4"
-    )
+        mass = tp + fp + extra
+        check((tp + fp) / 2 + extra > 1 or mass <= 2, "null risk")
+        check((8 - tp + fp) / 2 + extra > 1 or mass >= 6, "noisy change")
+        check(8 - tp + fp + extra > 1 or mass >= 7, "deterministic change")
+    print("PASS prefix | integer thresholds including zero, risk separation")
 
 
 def cap_event(tape, seed, other, capped):
@@ -321,68 +353,98 @@ def graphs():
         w = sum(x * y for x, y in zip(mix[i], mix[j])) / 8
         moment += w * w / (null[i] * null[j])
     check(moment - 1 == (pow(Q(10, 7), 2) - 1) / 8, "direct tape moment")
-    for d, t in product((64, 65, 127), (3, 4, 5, 6)):
-        q = pow(2, t)
-        b = (q - 1) * d * t // 12
-        check(12 * b <= (q - 1) * d * t < 12 * (b + 1), "graph floor")
-        chi = (pow(1 + Q(3, q - 1), b) - 1) / pow(q, d)
-        check(
-            0 < chi and pow(chi, 2) <= Q(1, pow(q, d)) and chi / 4 < pow(Q(1, 20), 2),
-            "graph chi-square and TV",
-        )
     print(
         "PASS GF(8) | 4096 graph pairs | cross 1, diagonal 10/7 |",
-        "16384 two-draw tapes | graph cap",
+        "16384 two-draw tapes",
     )
+
+
+def allocation():
+    """A two-batch rule with a data-dependent second allocation."""
+    # Atom 0 is outside the signal. Atoms 1 and 2 are signal with Y=0,1.
+    for p in (Q(1, 8), Q(1, 4)):
+        null = (1 - p, 3 * p / 4, p / 4)
+        alt = (1 - p, p / 4, 3 * p / 4)
+        lr = [a / z for a, z in zip(alt, null)]
+        moment = sum(z * u * u for z, u in zip(null, lr))
+        check(moment == 1 + 4 * p / 3, "allocation second moment")
+        check(min(lr) == Q(1, 3), "confidence ratio")
+        # First batch: one observation here and a binary auxiliary draw.
+        # The second batch uses only those two values to set its size.
+        # Sum the entire four-entry tape, including unused suffixes, under
+        # each law. Compare to the probability from the prefix alone.
+        for cut in range(1, 5):
+            prefix = [Q(0), Q(0)]
+            full = [Q(0), Q(0)]
+            wrong = [Q(0), Q(0)]
+            for other, aux in enumerate((Q(3, 4), Q(1, 4))):
+                for first in range(3):
+                    count = 1 + (first + 2 * other) % 4
+                    for idx, law in enumerate((null, alt)):
+                        prefix[idx] += aux * law[first] * (count > cut)
+                for tape in product(range(3), repeat=4):
+                    requested = (tape[0] + 2 * other) % 4
+                    for idx, law in enumerate((null, alt)):
+                        mass = aux * prod(law[x] for x in tape)
+                        full[idx] += mass * (1 + requested > cut)
+                        # Negative control: decide using the second answer.
+                        wrong[idx] += mass * (tape[1] == 2)
+            check(full == prefix, "second batch prefix invariance")
+            check(full[1]**2 <= full[0] * moment, "prefix comparison")
+            check(wrong == [p / 4, 3 * p / 4], "suffix control")
+    print("PASS allocation | noisy switch and two-batch prefix bound")
 
 
 def upper():
     u = Q(3, 2)
     check(Q(3, 4) / u + Q(1, 4) * u == Q(7, 8), "loss exponential moment")
-    # Inactive pooled screen. Marginals may differ, individual rows are
-    # (probability of support, probability of label 1 conditional on support).
-    rows = list(product((Q(0), Q(1, 8), Q(1, 2), Q(1)), (Q(0), Q(1, 4))))
-    laws = []
-    for p, noise in rows:
-        law = {-1: p * (1 - noise), 0: 1 - p, 1: p * noise}
-        moment = sum(prob * pow(u, z) for z, prob in law.items())
-        check(moment <= 1 - p / 8, "inactive mgf")
-        laws.append((p, law, moment))
-    for data in product(laws, repeat=3):
-        direct, listed = Q(0), Q(0)
-        for z in product((-1, 0, 1), repeat=3):
-            prob = prod(row[1][v] for row, v in zip(data, z))
-            count = sum(abs(v) for v in z)
-            direct += prob * count * pow(u, sum(z))
-            if sum(z) >= 1:
-                listed += prob * count
-        factor = sum(
-            u * row[0] * prod(w[2] for j, w in enumerate(data) if j != i)
-            for i, row in enumerate(data)
-        )
-        check(listed * u <= direct <= factor, "distinguished count inequality")
-    # Rational comparisons behind the tournament and VC bounds.
-    check(Q(1, 6) - Q(4, 64) > 0, "lineage score")
-    check(Q(32, 12800) == Q(1, 400), "score deviation budget")
-    check(Q(24, 10000) + 3 * Q(1, 100) < Q(1, 10), "total failure")
-    for a in range(1, 2000):
-        size, s = a, 1
-        while size > 1:
-            check(size == (a + (1 << (s - 1)) - 1) // (1 << (s - 1)), "rounding")
-            check(size * (1 << (s - 1)) <= 2 * a, "bracket size")
-            size, s = (size + 1) // 2, s + 1
-    check(pow(Q(8, 3), 8) > 2050 and Q(1024, 36) - 5 > 1, "VC constants")
+    # Conditional on feature counts, directly sum the pooled label tail.
+    # The pass threshold is j = n*epsilon/16, taken integral here.
+    for counts in product(range(5), repeat=3):
+        total = sum(counts)
+        for j in range(1, 4):
+            tail = sum(Q(comb(total, t) * 3**(total - t), 4**total)
+                       for t in range(total + 1) if 2 * t - total >= j)
+            listed = sum(c >= j for c in counts) * tail
+            upper_bound = Q(total, j) * Q(7, 8)**total / u**j
+            check(listed <= upper_bound, "conditional inactive list")
+    for active, inactive, twice_threshold in product(range(10), repeat=3):
+        if 2 * inactive <= twice_threshold and active + inactive > twice_threshold:
+            check(active > inactive, "oversized list majority")
+        if 2 * inactive <= twice_threshold < 2:
+            check(inactive == 0, "final list")
+    # Exact binomial probabilities for the independent comparison sample.
+    for eps in (Q(1, 64), Q(1, 80), Q(1, 32), Q(1, 17)):
+        for n in (64, 128, 256):
+            for p, miss in ((eps / 4, False), (7 * eps / 8, True)):
+                error = sum(comb(n, j) * p**j * (1 - p)**(n-j)
+                            for j in range(n + 1) if (2 * j <= n * eps) == miss)
+                # e^(-x) >= 1-x, a stronger check on this finite grid.
+                check(error <= 1 - n * eps / 32, "comparison tails")
+    check(Q(1, 4) + Q(4, 100) <= Q(1, 2), "screening failure")
+    check(Q(128, 48) >= 2 and Q(130, 1000) / 3 < Q(1, 2), "batch errors")
+    check(Q(256, 36) > 6 and Q(8, 3)**7 > 514, "VC constants")
     for m in range(1, 25):
         for d in range(1, m + 1):
-            s = sum(comb(m, v) for v in range(d + 1))
-            check(s * pow(Q(d, m), d) <= pow(1 + Q(d, m), m), "trace sum")
-    print("PASS upper | 512 heterogeneous screens | 1999 brackets | trace counts")
+            count = sum(comb(m, v) for v in range(d + 1))
+            check(count * Q(d, m)**d <= (1 + Q(d, m))**m, "trace sum")
+    for k in range(1, 40):
+        for size in range(2, 2 * k * k + 3):
+            if size < k * k:
+                check((1 + min(size - 1, k))**2 >= size, "placement")
+            else:
+                m = (size - 1) // k
+                check(1 + k * m <= size and m >= 1 and 16 * m*m >= size,
+                      "retained graphs")
+    print("PASS upper | pooled lists, majority, comparison tails, VC and size")
 
 
 if __name__ == "__main__":
     binary()
-    cap_constants()
+    mixtures()
+    prefix_thresholds()
     stopped()
     graphs()
+    allocation()
     upper()
     print("PASS all finite checks | exact arithmetic only")

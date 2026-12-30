@@ -1,42 +1,50 @@
 # Exact Sample Complexity of Personalized Multi-Distribution Learning under Massart Noise
 
-Peiwei Wu and Qian Peng  
-Version 1.0.0 · December 28, 2026  
+Peiwei Wu and Qian Peng
+
+First released December 28, 2026
+
 Corresponding author: Qian Peng <qianpeng@student.unimelb.edu.au>
 
-[Read the paper](main.pdf) · [LaTeX source](main.tex) · [Verification script](verify.py) · [Repository](https://github.com/zxcipo753/exact-sample-complexity-multi-distribution-learning-under-massart-noise)
+**[Read the revised manuscript source](main.tex).** The [PDF](main.pdf) is the [December 28 first release](https://doi.org/10.5281/zenodo.25747904). It predates the batch results below. The citation and release metadata retain the original date.
 
-## Results
+## Results in the revised source
 
-The learner adaptively requests fresh labeled examples from $k$ sources that share a Bayes classifier. Pointwise noise is at most $1/4$. Each source's Bayes risk is hidden. With probability at least $9/10$, every predictor must achieve excess risk at most $\varepsilon$ on its own source.
+The learner buys fresh labeled examples from $k$ sources. The sources share a Bayes rule in a known binary class, have pointwise noise at most $1/4$, and keep their Bayes risks hidden. With joint probability at least $1-\delta$, each predictor must be within $\varepsilon$ of its own source's Bayes risk. In a batch all counts are committed before any answers from that batch arrive. Only examples are charged.
 
-For $d\ge64$ and $0<\varepsilon\le1/64$, the worst-case rates over binary classes of VC dimension at most $d$ are as follows.
+Take integers $d,k\ge1$, $0<\varepsilon<1/16$ and $0<\delta\le1/10$. Write $D=d\ln(1/\varepsilon)+\ln(1/\delta)$. Let $\lambda_1=\max\{1,\ln k\}$, $\lambda_{j+1}=\max\{1,\ln\lambda_j\}$ and $\lambda_\infty=1$.
 
-| Class size | Number of sources | Minimax sample complexity |
+| Family | Sampling | Worst-case minimax number of examples |
 | --- | --- | --- |
-| At most $2^{2d}$ | $1\le k\le2^d$ | $\Theta(kd/\varepsilon)$ |
-| Unrestricted | $1\le k\le(1/\varepsilon)^d$ | $\Theta(kd\ln(1/\varepsilon)/\varepsilon)$ |
+| VC dimension at most $d$ | One batch | $\Theta((k/\varepsilon)(D+\lambda_1))$ |
+| VC dimension at most $d$ | Two batches | $\Theta((k/\varepsilon)(D+\lambda_2))$ |
+| VC dimension at most $d$ | Unrestricted, $\lambda_2\le D$ | $\Theta(kD/\varepsilon)$ |
+| Zero and single-block rules on $B\ge k$ disjoint blocks, at most $M\ge1$ nonzero rules per block | Any $r$ including unrestricted | $\Theta((k/\varepsilon)[\ln(1+M)+\ln\min\{B/k,1/\varepsilon\}+\ln(1/\delta)+\lambda_r])$ |
 
-Both lower bounds hold for classes of VC dimension exactly $d$. With unrestricted cardinality the logarithmic lower bound holds for every $k$, including $k=1$. For $k>(1/\varepsilon)^d$, the general upper bound has an additional $O(k\ln(10k)/\varepsilon)$ term whose necessity remains open. Section 6 proves matching rates for the two explicit classes for every $k$.
+For general VC classes and $r\ge3$, the lower bound contains $D+\lambda_r$ and the upper bound contains $D+\lambda_2$. The bounds can differ for very large $k$. The block result allows arbitrary source marginals and returns a common rule. The general two-batch upper bound allows different outputs. The lower bounds permit randomized improper predictors and expected cost. The upper bounds use deterministic caps.
 
-The [August 2026 preprint](https://doi.org/10.5281/zenodo.21881501) proved a near-linear $\Omega_{\eta,\zeta}(k d^{1-\zeta}/\varepsilon)$ lower bound for sufficiently small $\varepsilon$. At noise cap $1/4$, Theorem 1 removes the full $d^{o(1)}$ loss throughout the stated accuracy range. Theorem 2 gives the separation without the cardinality bound.
+Theorem 3 gives the rates for the two explicit classes and the precise ranges for a total size budget $S$. In particular, for $S=2^{2d}$ and $k\le2^d$, the cost for every batch count is $\Theta((k/\varepsilon)[d+\ln(1/\delta)])$.
 
-## Verify the release
+## Relation to the first release
 
-Run both commands from the directory containing these files.
+The first release treated $d\ge64$ and $0<\varepsilon\le1/64$ at confidence $9/10$. The source revision of December 30, 2026 adds two-batch screening, the block tradeoff for all batch counts, variable confidence, and the cardinality bounds. It covers $d=1$ and retains the two original constructions. The original PDF and release DOI refer to the earlier results only.
+
+[Sun, Theorem 1 and Corollary 3](https://doi.org/10.5281/zenodo.25336625) gave the adaptive VC lower bound and sharp one-batch rate at cap $1/4$ for $\varepsilon\le2^{-10}$. The finite-field arguments are closely related. The revised introduction also compares [Hanashiro, Shetty and Jaillet](https://proceedings.mlr.press/v336/hanashiro26a.html), [Dewasurendra](https://doi.org/10.5281/zenodo.21881501) and [limited-round coin search](https://proceedings.mlr.press/v65/agarwal17c.html). No preprint is a premise of the proofs.
+
+## Checking the files
+
+Run these commands in a complete repository checkout, including the hidden metadata file.
 
 ```sh
 shasum -a 256 -c SHA256SUMS.txt
 OMP_NUM_THREADS=1 python3 -I -B verify.py
 ```
 
-The checksum manifest covers all six companion files, including the hidden Zenodo metadata. Each line should report `OK`. The script uses only the Python 3.8+ standard library, reads no data files and makes no network requests. A successful run exits with status zero and ends with `PASS all finite checks | exact arithmetic only`.
+The manifest covers the six accompanying files. The [script](verify.py) uses integer and rational arithmetic in the Python 3.8+ standard library. It checks finite examples of the conditional binary label law, likelihood moments, prefix comparisons, batch allocations, screening and class sizes. It needs no files or network access. A successful run ends with `PASS all finite checks | exact arithmetic only`. These checks do not certify the general theorems.
 
-The checks enumerate binary label laws, probe the adaptive stopping rule, compute graph likelihood moments over the field of eight elements, and test the upper-bound inequalities on finite inputs. Section 3 explains how nontermination counts as failure and why a request beyond the cap is recorded before the next answer. The general proofs are in the paper.
+## Building from source
 
-## Rebuild the paper
-
-Use pdfLaTeX with Latin Modern, AMS-LaTeX, AMSFonts, geometry, microtype and hyperref. The bibliography is included in the source. The following commands place the rebuilt PDF and auxiliary files in a separate temporary directory so the release checksums remain intact.
+The source uses pdfLaTeX with Latin Modern, AMS-LaTeX, AMSFonts, geometry, microtype and hyperref. The bibliography is included. A separate build directory preserves the original PDF and checksums.
 
 ```sh
 build_dir=$(mktemp -d)
@@ -47,7 +55,7 @@ printf '%s\n' "$build_dir/main.pdf"
 
 ## Citation and license
 
-Peiwei Wu and Qian Peng (2026). *Exact Sample Complexity of Personalized Multi-Distribution Learning under Massart Noise*. Preprint, version 1.0.0. See [citation metadata](CITATION.cff) and [Zenodo metadata](.zenodo.json).
+Peiwei Wu and Qian Peng (2026). *Exact Sample Complexity of Personalized Multi-Distribution Learning under Massart Noise*. [First release](https://doi.org/10.5281/zenodo.25747904) · [All versions](https://doi.org/10.5281/zenodo.25747903) · [Repository](https://github.com/zxcipo753/exact-sample-complexity-multi-distribution-learning-under-massart-noise) · [Citation metadata](CITATION.cff) · [Zenodo metadata](.zenodo.json)
 
 Released under the [Creative Commons Attribution 4.0 International License](https://creativecommons.org/licenses/by/4.0/).
 
