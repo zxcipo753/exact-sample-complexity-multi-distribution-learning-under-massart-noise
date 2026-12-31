@@ -3,7 +3,7 @@
   "upload_type": "publication",
   "publication_type": "preprint",
   "publication_date": "2026-12-28",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "creators": [
     {
       "name": "Wu, Peiwei",
@@ -14,7 +14,7 @@
       "orcid": "0009-0009-2486-2485"
     }
   ],
-  "description": "For binary classes of VC dimension at most d, the minimax number of labeled examples in two sampling batches is Θ((k/ε)[d ln(1/ε) + ln(1/δ) + ln(1 + ln k)]). The k sources share a Bayes rule in the class and have pointwise noise at most 1/4. Their Bayes risks are hidden. With probability at least 1 − δ, each predictor must attain excess risk at most ε on its own source. The bounds hold for all d, k ≥ 1, 0 < ε < 1/16 and 0 < δ ≤ 1/10. A pooled fit localizes the sources that may require a second fit. For classes consisting of zero and rules supported on a single block, we also determine the cost for every number of batches when there are at least k blocks and a bounded number of rules per block. The lower bounds allow randomized improper predictions. The upper bounds have deterministic budgets. The first release established the two explicit constructions at fixed confidence. The revised source adds the batch tradeoffs, confidence dependence and cardinality results. The included PDF is the first release. The updated manuscript is in main.tex.",
+  "description": "We determine the minimax number of labeled examples for personalized learning with any number r of sampling batches, including unrestricted sampling. The k sources share a Bayes rule in a known binary class of VC dimension at most d. The pointwise noise is at most 1/4, and the source marginals and Bayes risks are unknown. With joint probability at least 1 − δ, each predictor must have excess risk at most ε on its own source. For all d, k ≥ 1, 0 < ε < 1/16 and 0 < δ ≤ 1/10, the worst-case cost is Θ((k/ε)[d ln(1/ε) + ln(1/δ) + λᵣ]), with absolute constants independent of r. Here λᵣ is the r-fold natural logarithm of k, truncated below at one at each step, and λ∞ = 1. Independent screens on random subsets of sources locate regions where a pooled rule may err. One final learning step corrects predictions on their union. The upper bound uses a deterministic sample cap. The lower bound holds in expectation even for randomized improper outputs. For classes in which every nonzero rule is supported on a single block, we also determine the cost in terms of the number of blocks and the number of rules per block.",
   "access_right": "open",
   "license": "cc-by-4.0",
   "keywords": [

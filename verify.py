@@ -5,10 +5,11 @@ The computations use only integers and fractions from the standard library.
 No files, network access, or random sampling are needed. Explicit checks stay
 active under python -O. See the accompanying paper for the general proofs.
 """
-from collections import Counter
+from collections import Counter, defaultdict
 from fractions import Fraction as Q
-from itertools import product
-from math import comb, prod
+from functools import lru_cache
+from itertools import combinations, permutations, product
+from math import comb, factorial, prod
 
 
 def check(condition, label):
@@ -172,7 +173,7 @@ def prefix_thresholds():
                   "prefix floor")
             check((power - 1) / (4 * m) < Q(1, 20)**2, "prefix variation")
     check(0 in floors and max(floors) > 1, "zero and positive caps")
-    # Old small-accuracy subrange with positive mass exactly 8 epsilon.
+    # Small-accuracy subrange with positive mass exactly 8 epsilon.
     # Use half-epsilon units and test both kinds of change.
     for hit, false, default in product(range(17), range(49), range(5)):
         tp, fp, extra = Q(hit, 2), Q(false, 2), Q(default, 2)
@@ -436,7 +437,281 @@ def upper():
                 m = (size - 1) // k
                 check(1 + k * m <= size and m >= 1 and 16 * m*m >= size,
                       "retained graphs")
-    print("PASS upper | pooled lists, majority, comparison tails, VC and size")
+    # Uniform loss and local screen at a single source. Express the
+    # loss bounds in units of n*epsilon, including the empirical slack.
+    check(u * Q(7, 8)**4 < 1, "conditional label moment with margin")
+    check(Q(36, 16) + 3 <= 6 and 6 * 120 * 4096 < 2**30, "uniform slack")
+    check(16 * (Q(1, 1024) + Q(1, 4096)) < Q(1, 32), "version set radius")
+    check(Q(1, 64) - Q(1, 4096) > Q(1, 128), "retention of large errors")
+    check(Q(1, 256) + Q(1, 4096) < Q(1, 128), "small error cutoff")
+    check(Q(2, 3) / 256 - Q(1, 1024) >= Q(5, 3072), "small error exponent")
+    check(Q(1, 8) - Q(3, 4) / 8 >= Q(1, 32), "mass test lower tail")
+    check(Q(2, 3) / 8 - Q(1, 32) >= Q(1, 32), "mass test upper tail")
+    check(100 * 8194 < 160**4, "reserve overflow constant")
+    check(100 * 4097 * 64 < 160**8, "reserve label error constant")
+    check(Q(128, 4096) <= Q(1, 4), "ideal mixture risk constant")
+    print("PASS upper | pooled lists, comparison tails, size, screen and repair margins")
+
+
+def bits(x):
+    return bin(x).count("1")
+
+
+def add_laws(left, right):
+    out = Counter()
+    for x, u in left.items():
+        for y, v in right.items():
+            out[x + y] += u * v
+    return out
+
+
+def power(law, count):
+    out = Counter({0: 1})
+    for _ in range(count):
+        out = add_laws(out, law)
+    return out
+
+
+def row_law(plant, gate, n):
+    # epsilon=1/32, tau=1/128. Integer scores are in units of 1/(128*n).
+    mass = {-1: 1, 0: 12, 1: 3} if plant else {-1: 3, 0: 12, 1: 1}
+    before = power(mass, gate)
+    passes = sum(cnt for s, cnt in before.items() if not gate or 128*s > gate)
+    group = Counter({0: (16**gate - passes) * 16**n})
+    for s, cnt in power(mass, n).items():
+        group[max(0, 128*s - n)] += passes * cnt
+    # Potential scores before any global cap. Enumerate second samples
+    # even on paths on which the first gate rejects the row.
+    direct = Counter()
+    for seq in product(mass, repeat=gate+n):
+        kept = not gate or 128*sum(seq[:gate]) > gate
+        score = max(0, 128*sum(seq[gate:]) - n) if kept else 0
+        direct[score] += prod(mass[g] for g in seq)
+    check(group == direct and sum(direct.values()) == 16**(gate+n), "row law")
+    return group
+
+
+def check_scores():
+    for gate, n, t, m in [(0, 3, 2, 3), (2, 3, 2, 3), (1, 2, 3, 4)]:
+        law = power(row_law(False, gate, n), t)
+        planted = power(row_law(True, gate, n), t)
+        z = sum(law.values())
+        check(z == sum(planted.values()), "plant normalization")
+        top, pair = Counter(), Counter()
+        for draws in product(law, repeat=m):
+            w = prod(law[x] for x in draws)
+            x, y = sorted(draws)[-2:]
+            top[y] += w
+            pair[x+y] += w
+
+        def cdf(twice_cut):
+            return sum(w for x, w in law.items() if 2*x <= twice_cut)
+
+        cuts = set(top) | set(pair) | set(planted)
+        for cut in cuts | {c-1 for c in cuts}:
+            eq_a = cdf(2*cut)**m
+            eq_b = cdf(cut)**m + m*sum(
+                w*cdf(2*(cut-x))**(m-1) for x, w in law.items() if 2*x > cut)
+            check(eq_a == sum(w for x, w in top.items() if x <= cut), "CDF A")
+            check(eq_b == sum(w for x, w in pair.items() if x <= cut), "CDF B")
+        wins = sum(w*cdf(2*(s-1))**m for s, w in planted.items())
+        check(0 < wins < z**(m+1), "nontrivial plant versus null")
+        check(sum(top.values()) == sum(pair.values()) == z**m, "order stats")
+
+    # r=exp(theta/128). Multiply the tilt equation by 16*r^128.
+    lo = Q(100915998374932, 10**14)
+    hi = Q(100915998374933, 10**14)
+
+    def polynomial(r):
+        return r**256 - 16*r**129 + 12*r**128 + 3
+
+    def slope(r):
+        return (r**256 - 3)/(r**256 + 12*r**128 + 3)
+
+    def log_series(r, degree):
+        return sum((-1)**(i+1)*(r-1)**i/i for i in range(1, degree+1))
+
+    check(polynomial(lo) < 0 < polynomial(hi), "tilt polynomial")
+    low = 128*log_series(lo, 8)
+    high = 128*log_series(hi, 9)
+    check(Q("1.1671405492") < low < high < Q("1.1671405494"), "theta")
+    check(Q("0.1411462029") < slope(lo) < slope(hi) < Q("0.1411462031"), "u")
+    check(Q("0.13677428") < 15*low/128 < 15*high/128 < Q("0.13677429"),
+          "score exponent")
+    check(Q("0.22847") < 4/(15*high) < 4/(15*low) < Q("0.22849"),
+          "critical coefficient")
+    # m=2^(2^64), T=2^32, k=(m+1)*T. Upper bounds on a2 and a3
+    # are 65 and 5 since ln k < 2^65, ln 2 < 1 and e^5 > 65.
+    # At c1=c2=8 even the all-positive path has huge multiplicity.
+    log2_expected_lower = 2**64 - 4*(8*32*(65+5))*2**32
+    check(log2_expected_lower > 2**63, "saturation witness")
+
+
+def vc_dim(rules, length):
+    for size in range(min(length, len(rules).bit_length()-1), -1, -1):
+        for ix in combinations(range(length), size):
+            mask = sum(1 << i for i in ix)
+            if len({r & mask for r in rules}) == 1 << size:
+                return size
+    raise AssertionError("empty class")
+
+
+def lines(q, t):
+    # Used only for prime q.
+    return [sum(1 << (x*q+(a*x+b) % q) for x in range(t))
+            for a in range(q) for b in range(q)]
+
+
+def check_overlap():
+    for q, t in [(3, 3), (5, 3), (5, 5)]:
+        family = lines(q, t)
+        check(len(set(family)) == q*q, "distinct lines")
+        check(all(bits(a) == t for a in family), "line sizes")
+        check(all(bits(a & b) <= 1 for a, b in combinations(family, 2)), "meet")
+        check(all(sum((a >> i) & 1 for a in family) == q
+                  for i in range(q*t)), "incidence")
+        holed = {0, *family}
+        for line in family:
+            holed.update(line ^ (1 << i) for i in range(q*t) if line >> i & 1)
+        check(vc_dim({0, *family}, q*t) == 2, "line VC")
+        check(len(holed) == 1 + q*q*(t+1), "distinct single deletions")
+        check(vc_dim(holed, q*t) == 3, "punctured line VC")
+        check(sum(not (a & family[0]) for a in family) >= q*q-q*t,
+              "away from plant")
+
+    # Complete null law at q=T=3 with one Bernoulli success per row.
+    family = lines(3, 3)
+    first = second = 0
+    for mask in range(512):
+        weight = 15**(9-bits(mask))  # denominator 16^9
+        count = sum(mask & line == line for line in family)
+        first += weight*count
+        second += weight*count**2
+    check(Q(first, 16**9) == Q(9, 16**3), "line first moment")
+    target = sum(Q(1, 16**bits(a | b)) for a in family for b in family)
+    check(Q(second, 16**9) == target, "line joint moment")
+
+
+def check_anchors():
+    # Cluster representatives by a coarse trace. Each coordinate has
+    # a private heavy input and a common input of mass eps/16.
+    k, m = 9, 3
+    base = lines(3, 3)
+    coarse = {0, *base}
+    coarse.update(a ^ (1 << i) for a in base for i in range(k) if a >> i & 1)
+    rules = {a | (z << k) for a in coarse for z in (0, 1)}
+    eps = Q(1, 32)
+
+    def p(a, i):
+        return ((a >> i) & 1)*8*eps + ((a >> k) & 1)*eps/16
+
+    trace_groups = defaultdict(list)
+    for rule in rules:
+        trace_groups[rule % (1 << k)].append(rule)
+    for upper in [(1 << k)-1, 0b101111010, 0b111, 0]:
+        forced = []
+        for group in trace_groups.values():
+            bad = {i for i in range(k) if upper >> i & 1
+                   and any(p(h, i) > eps/4 for h in group)}
+            check(all(p(h, i) > eps/8 for i in bad for h in group),
+                  "all representatives constrained")
+            forced.append((bad, group))
+        subsets = list(map(set, combinations(range(k), m)))
+        for bad, group in forced:
+            misses = 0
+            for subset in subsets:
+                misses += not (subset & bad)
+                for h in group:
+                    if all(p(h, i) <= eps/32 for i in subset if upper >> i & 1):
+                        check(not subset & bad, "an adaptive representative")
+            check(misses == comb(k-len(bad), m), "miss count")
+            check(Q(misses, len(subsets)) <= Q(k-len(bad), k)**m, "miss tail")
+
+    # Two successive constraint sets. All compatible choices are permitted.
+    # Off the union, g and the newest fit agree; residuals shrink monotonically.
+    full = (1 << k)-1
+    for truth in base:
+        for first in base:
+            for other in coarse:
+                missing = truth & ~(first | other) & full
+                check(missing & ~(truth & ~first) == 0, "nested residual")
+                check(missing & ~(truth ^ other) == 0, "latest disagreement")
+                repaired = (first | other) & truth
+                check((repaired | missing) == truth, "inside and outside")
+
+
+def peel(family, width):
+    residual = set(family)
+    degree = {v: sum((v ^ (1 << i)) in residual for i in range(width))
+              for v in residual}
+    edges = sum(degree.values())//2
+    order = {}
+    maximum = 0
+    while residual:
+        v = min(residual, key=lambda a: (degree[a], a))
+        maximum = max(maximum, degree[v])
+        order[v] = len(order)
+        residual.remove(v)
+        for i in range(width):
+            u = v ^ (1 << i)
+            if u in residual:
+                degree[u] -= 1
+    return edges, maximum, order
+
+
+def check_one_inclusion():
+    # Exhaust all 255 nonempty binary trace families on three positions.
+    width = 3
+    for mask in range(1, 1 << (1 << width)):
+        family = {v for v in range(8) if mask >> v & 1}
+        d = vc_dim(family, width)
+        edges, degree, _ = peel(family, width)
+        check(edges <= d*len(family), "edge count")
+        check(degree <= 2*d, "orientation outdegree")
+        errors = Counter()
+        for perm in permutations(range(width)):
+            transform = {v: sum(((v >> j) & 1) << i for i, j in enumerate(perm))
+                         for v in family}
+            traces = set(transform.values())
+            _, _, ranks = peel(traces, width)
+            for v, a in transform.items():
+                for i, j in enumerate(perm):
+                    neighbor = a ^ (1 << i)
+                    if neighbor in ranks and ranks[neighbor] > ranks[a]:
+                        errors[v, j] += 1
+        for v in family:
+            check(sum(errors[v, j] for j in range(width)) <= 2*d*factorial(width),
+                  "permutation-averaged omissions")
+            check(sum(2*errors[v, j] >= factorial(width) for j in range(width))
+                  <= 4*d, "majority omissions")
+
+    # Exact reverse conditioning and prefix-majority conversion on an
+    # ordered i.i.d. law with repeated features. H is zero plus singletons.
+    @lru_cache(None)
+    def predict(counts, query):
+        # Consistent singleton if a positive is seen. With an all-zero
+        # prefix, predict zero (one-inclusion star oriented to the center).
+        return int(query == 1 and counts[1] > 0)
+
+    n = 6
+    hist = defaultdict(list)
+    for seq in product(range(3), repeat=n):
+        err, qsum = 0, Q(0)
+        forecasts = []
+        for t in range(n//2, n):
+            counts = tuple(seq[:t].count(j) for j in range(3))
+            pred = tuple(predict(counts, j) for j in range(3))
+            forecasts.append(pred)
+            next_error = int(pred[seq[t]] != int(seq[t] == 1))
+            err += next_error
+            qsum += Q(sum(pred[j] != (j == 1) for j in range(3)), 3)
+            hist[t, tuple(sorted(seq[:t+1])), seq[t+1:]].append(next_error)
+        majority_err = Q(sum((sum(p[j] for p in forecasts) >= 2) != (j == 1)
+                             for j in range(3)), 3)
+        check(majority_err <= 2*qsum/len(forecasts), "majority conversion")
+        check(err <= 1, "singleton online errors")
+    for (t, _, _), indicators in hist.items():
+        check(sum(indicators)*(t+1) <= len(indicators), "reverse conditioning")
 
 
 if __name__ == "__main__":
@@ -447,4 +722,12 @@ if __name__ == "__main__":
     graphs()
     allocation()
     upper()
+    check_scores()
+    print("PASS check_scores | potential row scores, order statistics and tilt")
+    check_overlap()
+    print("PASS check_overlap | affine lines, punctured lines and joint moments")
+    check_anchors()
+    print("PASS check_anchors | sampled constraints and uncovered sources")
+    check_one_inclusion()
+    print("PASS check_one_inclusion | 255 trace families and 729 ordered samples")
     print("PASS all finite checks | exact arithmetic only")
